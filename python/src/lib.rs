@@ -4,6 +4,7 @@ use pyo3::prelude::*;
 mod pyliftover;
 mod dendropy;
 mod obonet;
+mod seqstat;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -11,5 +12,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     pyliftover::register(m)?;
     dendropy::register(m)?;
     obonet::register(m)?;
+    seqstat::register(m)?;
     Ok(())
 }

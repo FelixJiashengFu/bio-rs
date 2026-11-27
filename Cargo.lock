@@ -21,6 +21,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 name = "bio-rs-py"
 version = "0.1.0"
 dependencies = [
+ "br-core",
  "br-dendropy",
  "br-obonet",
  "br-pyliftover",
@@ -45,8 +46,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
 
 [[package]]
+name = "br-core"
+version = "0.1.0"
+
+[[package]]
 name = "br-dendropy"
 version = "0.1.0"
+dependencies = [
+ "br-core",
+]
 
 [[package]]
 name = "br-obonet"

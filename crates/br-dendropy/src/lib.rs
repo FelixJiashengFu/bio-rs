@@ -92,28 +92,7 @@ mod tests {
     }
 }
 
-/// CPython `sum()` of floats starting from the integer 0: Neumaier-compensated on
-/// CPython >= 3.12 (`compensated = true`), plain left-to-right addition before.
-pub fn py_sum(xs: impl IntoIterator<Item = f64>, compensated: bool) -> f64 {
-    let mut it = xs.into_iter();
-    let Some(first) = it.next() else { return 0.0 };
-    let (mut s, mut c) = (0.0 + first, 0.0f64);
-    for x in it {
-        let t = s + x;
-        if compensated {
-            if s.abs() >= x.abs() {
-                c += (s - t) + x;
-            } else {
-                c += (x - t) + s;
-            }
-        }
-        s = t;
-    }
-    if c != 0.0 && c.is_finite() {
-        s += c;
-    }
-    s
-}
+pub use br_core::py_sum;
 
 /// A community comparison regime, with taxa numbered 0..n.
 pub enum Regime {

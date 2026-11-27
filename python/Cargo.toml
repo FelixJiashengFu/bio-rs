@@ -14,6 +14,7 @@ crate-type = ["cdylib"]
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
 numpy = "0.30"
 rayon.workspace = true
+br-core = { path = "../crates/br-core" }
 br-pyliftover = { path = "../crates/br-pyliftover" }
 br-dendropy = { path = "../crates/br-dendropy" }
 br-obonet = { path = "../crates/br-obonet" }

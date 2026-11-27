@@ -6,3 +6,6 @@ authors.workspace = true
 edition.workspace = true
 license = "BSD-3-Clause"
 publish = false
+
+[dependencies]
+br-core = { path = "../br-core" }

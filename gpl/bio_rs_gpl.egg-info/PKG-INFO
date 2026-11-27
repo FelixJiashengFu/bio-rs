@@ -1,0 +1,9 @@
+Metadata-Version: 2.4
+Name: bio-rs-gpl
+Version: 0.1.0
+Summary: GPL-licensed bio-rs adapters (propy3) on top of the bio-rs Rust kernels
+Author: Fe (@FelixJiashengFu)
+License-Expression: GPL-2.0-only
+Requires-Python: >=3.10
+Requires-Dist: bio-rs
+Requires-Dist: numpy>=1.24

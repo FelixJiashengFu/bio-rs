@@ -1,0 +1,8 @@
+pyproject.toml
+bio_rs_gpl/__init__.py
+bio_rs_gpl/propy.py
+bio_rs_gpl.egg-info/PKG-INFO
+bio_rs_gpl.egg-info/SOURCES.txt
+bio_rs_gpl.egg-info/dependency_links.txt
+bio_rs_gpl.egg-info/requires.txt
+bio_rs_gpl.egg-info/top_level.txt
