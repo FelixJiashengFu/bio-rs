@@ -12,7 +12,8 @@ pip install -e gpl3
 ```
 
 ```python
-from bio_rs_gpl3 import peptides, toytree, treeswift
+from bio_rs_gpl3 import baltic, peptides, toytree, treeswift
+baltic.install()                       # linear-time make_tree and tree layout, identical trees
 peptides.install()                     # Peptide.descriptors() and its 17 families via Rust, identical values
 toytree.install()                      # linear-time ToyTree._update, identical trees
 treeswift.install()                    # Tree.distance_matrix built in Rust, identical dicts
@@ -21,7 +22,8 @@ leaves, D = treeswift.distance_matrix_array(tree)   # NumPy matrix, same numbers
 
 | Upstream | What | Speed-up |
 |---|---|---|
-| peptides 0.5.0 | `Peptide.descriptors()`, 300 aa | about 35× |
+| baltic 1.0.0 | `make_tree` / `sort_branches`, 20,000 tips | 6× / 9× |
+| peptides 0.5.0 | `Peptide.descriptors()`, 300 aa | about 40× |
 | toytree 3.0.11 | `toytree.tree(newick)`, 20,000 tips | about 128× |
 | TreeSwift 1.1.51 | `distance_matrix()`, 2,000 leaves | 2.3× (dict) / 43× (array) |
 

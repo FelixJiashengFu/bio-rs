@@ -20,7 +20,7 @@ Rust。每个移植都在同样的输入上与上游库逐一比对，要求结�
 pip install maturin
 maturin develop --release        # from the repository root · 在仓库根目录运行
 pip install -e gpl               # optional GPL-2.0 adapters (propy3) · 可选的 GPL 适配层
-pip install -e gpl3              # optional GPL-3.0 adapters (peptides, TreeSwift, toytree)
+pip install -e gpl3              # optional GPL-3.0 adapters (baltic, peptides, TreeSwift, toytree)
 ```
 
 Each module patches its upstream library in place, or offers new faster functions:
@@ -37,7 +37,8 @@ pyvolve.install()       # pyvolve.Evolver evolves sites along each branch in Rus
 vcfpy.install()         # vcfpy.Reader parses the sample columns in Rust
 taxa, D = dendropy.patristic_matrix(tree)   # new: dense patristic distance matrix
 
-from bio_rs_gpl3 import peptides, toytree, treeswift    # GPL-3.0 package
+from bio_rs_gpl3 import baltic, peptides, toytree, treeswift    # GPL-3.0 package
+baltic.install()        # linear-time baltic.make_tree and tree layout (both were quadratic)
 peptides.install()      # Peptide.descriptors() and its 17 descriptor families via Rust
 toytree.install()       # linear-time ToyTree._update (parsing big trees was quadratic)
 leaves, D = treeswift.distance_matrix_array(tree)
@@ -68,6 +69,8 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 | EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
 | | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
 | propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
+| baltic 1.0 (GPL-3.0, `bio-rs-gpl3`) | `make_tree`, 20,000 tips | 1.02 s | 0.17 s | 6.1× |
+| | `sort_branches` (layout), 20,000 tips | 1.82 s | 0.20 s | 9.1× |
 | peptides 0.5 (GPL-3.0, `bio-rs-gpl3`) | `Peptide.descriptors()`, 300 peptides × 300 aa | 0.95 s | 0.024 s | 40× |
 | toytree 3.0 (GPL-3.0, `bio-rs-gpl3`) | `toytree.tree(newick)`, 20,000 tips | 63.2 s | 0.49 s | 128× |
 | TreeSwift 1.1 (GPL-3.0, `bio-rs-gpl3`) | `distance_matrix()` dict, 2,000 leaves | 1.12 s | 0.49 s | 2.3× |
@@ -151,6 +154,16 @@ Notes · 说明
   EoN 的列表，并直接从你的 NumPy `Generator` 的位生成器按 NumPy 的算法取随机数，所以事件时间、计数和
   之后的随机数状态都完全一致；首次使用时会对四种 NumPy 位生成器做自检。带权重和 `return_full_data=True`
   的情况仍走 EoN。
+- **baltic**: no Rust needed. `make_tree` matches two regular expressions against `data[i:]`,
+  a fresh copy of the rest of the tree string at every step, and the layout puts each tip at
+  `sum(skips[i:])` and then sweeps all internal nodes once per tree level; all three are
+  quadratic. The patched versions match the same compiled patterns in place, use running sums
+  and place each node once, so trees, traits, log messages and every coordinate are the same
+  (300 random trees with BEAST annotations, reticulations, labels and quoted names, plus
+  collapsed clades and padding). Speed-ups grow with tree size.
+  baltic：不需要 Rust。`make_tree` 每一步都对剩余字符串的新副本 `data[i:]` 做正则匹配，布局时每个叶子都要
+  `sum(skips[i:])`、内部节点按层反复扫描，三处都是 O(n²)。改为在原字符串上按位置匹配、用累计和、每个节点只放
+  一次，树、性状、日志和所有坐标都一致。树越大加速越明显。
 - **peptides**: `descriptors()` builds a look-up table per scale (102 scales in 17 families),
   maps the sequence with `numpy.take` and averages it with `numpy.sum`. One Rust call averages
   all 102 scales, summing in NumPy's own pairwise order, so every value is the same
@@ -181,10 +194,12 @@ wrappers. Rewriting those would not make them faster. The 44 tier-A libraries ar
 and ported in batches; the full list and status are in [docs/ROADMAP.md](docs/ROADMAP.md).
 Some tier-A libraries were measured and left alone because they are already fast enough:
 pyfaidx (index build 180 MB/s, random fetches about 10 µs) and screed (2.5 µs per FASTQ read).
+PhyKIT already does its alignment and tree statistics with NumPy (each command under 0.3 s,
+start-up included, on a 200 × 5,000 alignment or a 1,000-tip tree).
 gfapy was measured too (4.9 s for 40,000 GFA lines), but the time goes to its line objects, whose
 fields are resolved through a dynamic `__getattribute__`; a Rust parser would still have to build
 the same objects, so it was left alone.
-一些 A 级库实测后决定不做：pyfaidx、screed 已经够快；gfapy 的时间主要花在靠动态 `__getattribute__` 取字段
+一些 A 级库实测后决定不做：pyfaidx、screed、PhyKIT 已经够快；gfapy 的时间主要花在靠动态 `__getattribute__` 取字段
 的行对象上，Rust 解析也绕不开创建这些对象。
 
 334 个库中：16 个已含 Rust，71 个核心已编译，92 个是时间花在外部程序或已编译依赖上的流程/框架，
@@ -204,7 +219,7 @@ the same objects, so it was left alone.
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve EoN propy3 peptides toytree treeswift
+pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve EoN propy3 baltic peptides toytree treeswift
 python -m pytest tests
 ```
 

@@ -18,12 +18,13 @@ licence of the code it ports; the original copyright notices are reproduced here
 | `br-core` (`numpy_sum`) | NumPy pairwise summation (`pairwise_sum`, `numpy/_core/src/umath/loops_utils.h.src`) | © 2005–2025 NumPy Developers | BSD-3-Clause |
 | `bio-rs-gpl` (`gpl/`, separate package) | propy3 2.0.1 (`PseudoAAC`) | © Dongsheng Cao and contributors; maintained by Martin Thoma | GPL-2.0-only |
 | `bio-rs-gpl3` (`gpl3/`, separate package) | TreeSwift 1.1 (`Tree.distance_matrix`) | © Niema Moshiri | GPL-3.0-or-later (used as GPL-3.0) |
+| `bio-rs-gpl3` (`gpl3/`, separate package) | baltic 1.0.0 (`make_tree`, `Tree._assign_tree_coordinates`) | © Gytis Dudas and contributors | GPL-3.0 |
 | `bio-rs-gpl3` (`gpl3/`, separate package) | peptides 0.5.0 (`Peptide.descriptors`, `profile` and the 17 descriptor families) | © Martin Larralde | metadata carries the GPL-3.0 text, classifier says MIT; treated as GPL-3.0 |
 | `bio-rs-gpl3` (`gpl3/`, separate package) | toytree 3.0 (`ToyTree._update`) | © Deren Eaton / eaton-lab | metadata GPLv3, LICENSE.txt BSD-3-Clause; treated as GPL-3.0 |
 
 The upstream licence files are reproduced in full in [`licenses/`](licenses/) (and, for the GPL
-packages, in `gpl/LICENSE-propy3`, `gpl3/LICENSE-TreeSwift`, `gpl3/LICENSE-toytree` and
-`gpl3/LICENSE-peptides`).
+packages, in `gpl/LICENSE-propy3`, `gpl3/LICENSE-TreeSwift`, `gpl3/LICENSE-toytree`,
+`gpl3/LICENSE-peptides` and `gpl3/LICENSE-baltic`).
 
 Test data: `tests/data/hg17ToHg18.over.chain.gz` and `tests/data/mds42.to.mg1655.liftOver` are the
 test files distributed with pyliftover (UCSC liftOver chain data, freely redistributable).

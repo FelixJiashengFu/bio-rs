@@ -261,6 +261,29 @@ def bench_gpl3(quick):
             btt.uninstall()
     out.append((f"toytree.tree (parse), {n} tips (bio-rs-gpl3)", lambda: toytree.tree(s), fast))
     try:
+        import baltic
+
+        from bio_rs_gpl3 import baltic as bbt
+    except ImportError:
+        baltic = None
+    if baltic is not None:
+        sys.setrecursionlimit(max(sys.getrecursionlimit(), 100000))
+
+        def with_fast(f):
+            def g():
+                bbt.install()
+                try:
+                    f()
+                finally:
+                    bbt.uninstall()
+            return g
+        parse = lambda: baltic.make_tree(s, "divergence")  # noqa: E731
+        out.append((f"baltic make_tree, {n} tips (bio-rs-gpl3)", parse, with_fast(parse)))
+        laid = baltic.make_tree(s, "divergence")
+        laid.traverse_tree()
+        layout = lambda: laid.sort_branches()  # noqa: E731
+        out.append((f"baltic sort_branches (layout), {n} tips (bio-rs-gpl3)", layout, with_fast(layout)))
+    try:
         import peptides
 
         from bio_rs_gpl3 import peptides as bpp

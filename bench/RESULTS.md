@@ -2,7 +2,7 @@
 
 `python bench/run_benchmarks.py`, Python 3.13.18, NumPy 2.5.5, Linux x86-64 cloud VM (4 vCPU), release build, 2026-11-27.
 Best of 3 interleaved rounds. Every bio-rs result was checked equal to upstream by the tests in `tests/`.
-The EoN, PyVCF3, Pyvolve and peptides rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` / `bench_gpl3` alone on the same machine.
+The EoN, PyVCF3, Pyvolve, peptides and baltic rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` / `bench_gpl3` alone on the same machine.
 
 ```
 pyliftover convert_coordinate ×200000: upstream 1.1708 s, bio-rs 0.5413 s, 2.2x
@@ -21,6 +21,8 @@ propy3 GetALL, 500 residues (bio-rs-gpl): upstream 3.0162 s, bio-rs 0.0598 s, 50
 TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3): upstream 1.1217 s, bio-rs 0.4913 s, 2.3x
 TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3): upstream 1.0520 s, bio-rs 0.0245 s, 42.9x
 toytree.tree (parse), 20000 tips (bio-rs-gpl3): upstream 63.2173 s, bio-rs 0.4928 s, 128.3x
+baltic make_tree, 20000 tips (bio-rs-gpl3): upstream 1.0193 s, bio-rs 0.1685 s, 6.1x
+baltic sort_branches (layout), 20000 tips (bio-rs-gpl3): upstream 1.8226 s, bio-rs 0.2012 s, 9.1x
 peptides descriptors(), 300 peptides x 300 aa (bio-rs-gpl3): upstream 0.9522 s, bio-rs 0.0235 s, 40.5x
 EoN Gillespie_SIR, 10000 nodes: upstream 12.4549 s, bio-rs 0.0266 s, 468.7x
 EoN Gillespie_SIS, 2000 nodes, tmax=5: upstream 1.8544 s, bio-rs 0.0039 s, 470.4x
@@ -44,6 +46,8 @@ EoN Gillespie_SIS, 2000 nodes, tmax=5: upstream 1.8544 s, bio-rs 0.0039 s, 470.4
 | TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3) | 1.12 s | 0.491 s | 2.3× |
 | TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3) | 1.05 s | 0.0245 s | 42.9× |
 | toytree.tree (parse), 20000 tips (bio-rs-gpl3) | 63.2 s | 0.493 s | 128.3× |
+| baltic make_tree, 20000 tips (bio-rs-gpl3) | 1.02 s | 0.169 s | 6.1× |
+| baltic sort_branches (layout), 20000 tips (bio-rs-gpl3) | 1.82 s | 0.201 s | 9.1× |
 | peptides descriptors(), 300 peptides x 300 aa (bio-rs-gpl3) | 0.952 s | 0.0235 s | 40.5× |
 | EoN Gillespie_SIR, 10000 nodes | 12.5 s | 0.0266 s | 468.7× |
 | EoN Gillespie_SIS, 2000 nodes, tmax=5 | 1.85 s | 0.0039 s | 470.4× |
