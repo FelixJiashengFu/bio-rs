@@ -570,13 +570,65 @@ def bench_dnachisel(quick):
     ]
 
 
+def bench_laptrack(quick):
+    try:
+        from laptrack import LapTrack
+        from laptrack import data_conversion as dc
+    except ImportError:
+        return []
+    import pandas as pd
+
+    from bio_rs import laptrack as bl
+
+    n_frames, n_cells = (80, 60) if quick else (200, 150)
+    rng = np.random.default_rng(0)
+    pos = rng.uniform(0, 400, (n_cells, 2))
+    frames, rows = [], []
+    for f in range(n_frames):
+        pos = pos + rng.normal(0, 2.0, pos.shape)
+        keep = rng.random(n_cells) > 0.05  # missed detections, so there are gaps to close
+        frames.append(pos[keep].copy())
+        rows.extend((f, x, y) for x, y in pos[keep])
+    df = pd.DataFrame(rows, columns=["frame", "x", "y"])
+    lt = LapTrack(metric="sqeuclidean", cutoff=25, gap_closing_max_frame_count=2, gap_closing_cutoff=25,
+                  splitting_cutoff=False, merging_cutoff=False)
+    bl.uninstall()
+    tree = lt.predict(frames)
+    bl.enabled()  # the self-test runs once, on first use; keep it out of the timings
+    label = f"{n_frames} frames x {n_cells} cells ({len(df):,} detections)"
+
+    def with_install(install, fn):
+        def run():
+            bl.install() if install else bl.uninstall()
+            try:
+                fn()
+            finally:
+                bl.uninstall()
+        return run
+
+    def predict():
+        lt.predict(frames)
+
+    def predict_dataframe():
+        lt.predict_dataframe(df.copy(), ["x", "y"])
+
+    def convert():
+        dc.tree_to_dataframe(tree, frames)
+
+    rows = [(f"LapTrack predict_dataframe, {label}", predict_dataframe),
+            (f"LapTrack predict (coordinates), {label}", predict)]
+    if bl._UP["tree_to_dataframe"] is not None:
+        rows.append((f"LapTrack tree_to_dataframe, {label}", convert))
+    return [(name, with_install(False, fn), with_install(True, fn)) for name, fn in rows]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
     args = ap.parse_args()
     rounds = 1 if args.quick else 3
     rows = []
-    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_goatools, bench_sigprofiler, bench_dnachisel, bench_eon, bench_propy, bench_gpl3):
+    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_goatools, bench_sigprofiler, bench_dnachisel, bench_laptrack, bench_eon, bench_propy, bench_gpl3):
         for name, up, fast in mk(args.quick):
             tu, tf = [], []
             for _ in range(rounds):

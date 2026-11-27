@@ -26,11 +26,12 @@ pip install -e gpl3              # optional GPL-3.0 adapters (baltic, peptides, 
 Each module patches its upstream library in place, or offers new faster functions:
 
 ```python
-from bio_rs import dendropy, dnachisel, eon, goatools, modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, sigprofiler, vcfpy
+from bio_rs import dendropy, dnachisel, eon, goatools, laptrack, modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, sigprofiler, vcfpy
 dendropy.install()      # DendroPy SES-MPD/MNTD null models run in Rust
 dnachisel.install()     # DNA Chisel codon-usage matching, hairpin scan and k-mer sets in Rust
 eon.install()           # EoN.Gillespie_SIR / Gillespie_SIS run in Rust
 goatools.install()      # GOATOOLS classic enrichment: Fisher tests planned in Rust, get_terms in Rust
+laptrack.install()      # LapTrack candidate matrices and track tables without pandas row loops
 modlamp.install()       # modlAMP auto/cross-correlation, arc and pI descriptors in Rust
 newick.install()        # newick.loads / load / read parse in Rust
 obonet.install()        # obonet.read_obo parses tag lines in Rust
@@ -85,6 +86,9 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 | DNA Chisel 3.2.16 | `resolve_constraints()` + `optimize()`, 3,000 codons, `CodonOptimize(method="match_codon_usage")` | 19.3 s | 3.13 s | 6.2× |
 | | same, 3,000 codons, `AvoidHairpins` as constraint and objective | 3.87 s | 1.67 s | 2.3× |
 | | same, 3,000 codons, `UniquifyAllKmers(10)` constraint | 22.8 s | 10.3 s | 2.2× |
+| LapTrack 0.17.1 | `predict_dataframe`, 200 frames × 150 cells (28,513 detections), gap closing | 14.2 s | 1.27 s | 11× |
+| | `predict` (coordinates only), same data | 3.74 s | 0.55 s | 6.8× |
+| | `tree_to_dataframe`, same data | 11.3 s | 0.57 s | 20× |
 | EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
 | | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
 | propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
@@ -255,6 +259,30 @@ Notes · 说明
   `np.random.shuffle` 仍按同样长度调用，所以 NumPy 全局随机状态的推进完全一致。优化后的序列、每项评估的分数、
   说明文字和位置，以及运行结束后的随机数状态都逐位一致；子类、被改过的方法、非 ASCII 或非 `str` 序列，
   以及含非普通 `float`/`int` 的密码子表都走上游代码，上游版本通过被复现函数的语法树指纹确认（目前 3.2.12 – 3.2.16）。
+- **LapTrack**: the time is in pandas, not arithmetic. Gap closing and split/merge candidates run
+  one `DataFrame.apply` or `iterrows` per track segment, `coo_matrix_builder.append` copies its whole
+  array on every call, `sum(list_of_lists, [])` is quadratic, and `tree_to_dataframe` executes
+  `track_df.loc[(frame, index), column] = value` once per node. These do the same work on arrays
+  and lists: `cdist`, `np.unique`, the cost-matrix builder and the LAP solver are still called as
+  upstream calls them, row by row with the same arguments, and each sparse matrix is built in one
+  pass from the entries upstream appends one at a time (same order, same `float32` rounding). The
+  tree (nodes, edges and neighbours in the same order and with the same element types) and the three
+  result tables (values, dtypes, index) are identical, checked on plain, splitting/merging, gap-heavy
+  and `connected_edges` problems, other metrics (including a callable), 1–3 dimensions, empty
+  frames and mixed dtypes; six deliberately introduced bugs were each caught by the tests. The
+  replacements run only on the serial path with an ordinary segment table and one coordinate dtype;
+  anything else, and any LapTrack whose source differs from the checked 0.17.0/0.17.1 (the functions are
+  fingerprinted), runs upstream's code. `tree_to_dataframe` is replaced on 0.17.1 only (0.17.0 had other
+  code). Pure Python, no Rust: what remains is networkx graph construction.
+  LapTrack：时间花在 pandas 而不是计算上。间隙闭合与分裂/合并候选对每个轨迹片段做一次 `DataFrame.apply` 或
+  `iterrows`，`coo_matrix_builder.append` 每次调用都复制整个数组，`sum(list_of_lists, [])` 是二次的，
+  `tree_to_dataframe` 对每个节点执行一次 `track_df.loc[(frame, index), 列] = 值`。这些改成数组与列表上的同样操作：
+  `cdist`、`np.unique`、代价矩阵构造器和 LAP 求解器仍按上游的方式逐行、用同样的参数调用，每个稀疏矩阵按上游逐条追加的
+  顺序一次建成（`float32` 取整相同）。轨迹树（节点、边与邻居的顺序和元素类型）以及三张结果表（值、dtype、索引）完全一致，
+  测试覆盖普通、分裂/合并、多间隙与 `connected_edges` 问题，其他度量（含可调用对象）、1–3 维、空帧和混合 dtype；
+  故意引入的 6 种错误都被测试抓到。替换只在串行路径、普通片段表且坐标 dtype 一致时使用，其余情况，
+  以及源码与检查过的 0.17.0/0.17.1 不同的 LapTrack（函数做了指纹校验），都走上游代码。`tree_to_dataframe` 只在 0.17.1 上替换
+  （0.17.0 的代码不同）。纯 Python、没有 Rust：剩下的时间在 networkx 建图。
 - **EoN** (Epidemics on Networks): `Gillespie_SIR` and `Gillespie_SIS` pick the next event
   with `rng.choice(list)`, which converts the whole list of infected nodes or
   infected→susceptible links to an array on every event, so runs are quadratic. The Rust loop
@@ -334,6 +362,13 @@ wrapper that runs DNA Chisel and then renders PDF reports (its own time is in we
 tinycss2 and fontTools), so it inherits the DNA Chisel speed-up; saboteurs spends its time in
 SciPy's L-BFGS-B and scikit-learn, and its logical analysis takes 4 ms for 600 groups.
 
+From batch 5 (imaging, neuroscience, biostatistics), trackpy links 60,000 points in 0.27 s once its
+numba code is compiled and locates features in SciPy and numba; Skan's skeleton analysis is numba (38,000
+skeleton pixels in 0.06 s); Elephant's statistics, correlations, synchrony measures, cell assembly
+detection (0.22 s) and Unitary Events (0.47 s) take milliseconds to under a second; pingouin spends 2-3 ms
+per call building pandas result tables around SciPy; MedPy's distance metrics sit in SciPy's distance
+transform (0.46 s on 860,000 voxels) and its graph cut is a compiled extension.
+
 一些 A 级库实测后决定不做：pyfaidx、screed、PhyKIT 已经够快；gfapy 的时间主要花在靠动态 `__getattribute__` 取字段
 的行对象上，Rust 解析也绕不开创建这些对象。modlAMP 其余描述符 3000 条肽段都在 0.1 秒左右或更少，`calculate_profile`
 的时间花在每条肽段一次的 `scipy.stats.linregress` 上。ETE 4 的树操作已是 Cython（2 万叶 Newick 解析 0.08 秒），
@@ -348,6 +383,10 @@ DnaCauldron 的组装模拟 0.06 秒、底层是 Biopython 和 networkx，GeneBl
 要调用外部的 NCBI BLAST 程序，GoldenHinges 依赖 Numberjack 这个 C++ 求解器，都不做。genedom 只是先跑
 DNA Chisel 再渲染 PDF 报告的薄封装（自身时间在 weasyprint、tinycss2、fontTools 里），自动享受 DNA Chisel 的加速；
 saboteurs 的时间在 SciPy 的 L-BFGS-B 和 scikit-learn 上，逻辑分析 600 组只要 4 ms。
+第 5 批（成像、神经、生统）中：trackpy 的 `link` 在 numba 代码编译后链接 6 万个点只要 0.27 秒，`locate` 在 SciPy/numba 里；
+Skan 的骨架分析是 numba（3.8 万骨架像素 0.06 秒）；Elephant 的统计、相关、同步度、细胞集群检测（0.22 秒）和
+Unitary Events（0.47 秒）都在毫秒到亚秒级；pingouin 每次调用 2–3 ms，花在围绕 SciPy 构建 pandas 结果表上；
+MedPy 的距离度量在 SciPy 的距离变换里（86 万体素 0.46 秒），图割是已编译的扩展，都不做。
 
 334 个库中：16 个已含 Rust，71 个核心已编译，92 个是时间花在外部程序或已编译依赖上的流程/框架，
 40 个是深度学习/GPU，71 个是网络接口、工作流、可视化或薄封装，重写它们不会更快。44 个 A 级库分批实测、
@@ -366,7 +405,7 @@ saboteurs 的时间在 SciPy 的 L-BFGS-B 和 scikit-learn 上，逻辑分析 60
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph goatools SigProfilerMatrixGenerator dnachisel EoN propy3 baltic peptides toytree treeswift
+pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph goatools SigProfilerMatrixGenerator dnachisel laptrack EoN propy3 baltic peptides toytree treeswift
 python -m pytest tests
 ```
 

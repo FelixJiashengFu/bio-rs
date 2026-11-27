@@ -33,14 +33,11 @@ upstream's code. A self-test against upstream runs on first use.
 ``AvoidHairpins.evaluate``, ``UniquifyAllKmers.localized`` and
 ``ObjectivesMaximizerMixin.objective_scores_sum``.
 """
-import ast as _ast
-import hashlib as _hashlib
 import importlib as _importlib
-import inspect as _inspect
-import textwrap as _textwrap
 
 import numpy as _np
 
+from bio_rs import _fingerprint as _fp
 from bio_rs._core import dnachisel as _rs
 
 _mt = _importlib.import_module("dnachisel.builtin_specifications.codon_optimization.MatchTargetCodonUsage")
@@ -92,36 +89,9 @@ _UK_NAMES = frozenset(("localized", "get_kmer_extractor"))
 _BIG = 1 << 52
 
 
-_SKIP_FIELDS = ("type_comment", "type_params", "kind")
-
-
-def _canon(node):
-    """Canonical text of an AST, the same for any formatting and on Python 3.10 – 3.14."""
-    if isinstance(node, _ast.AST):
-        parts = [type(node).__name__]
-        for field in node._fields:
-            value = getattr(node, field, None)
-            if field in _SKIP_FIELDS or value is None or (isinstance(value, list) and not value):
-                continue
-            parts.append(field + "=" + _canon(value))
-        return "(" + " ".join(parts) + ")"
-    if isinstance(node, list):
-        return "[" + ",".join(_canon(x) for x in node) + "]"
-    return repr(node)
-
-
-def _fingerprint(fn):
-    """SHA-256 of a function's syntax tree without its docstring (formatting and comments ignored)."""
-    node = _ast.parse(_textwrap.dedent(_inspect.getsource(fn))).body[0]
-    body = node.body
-    if body and isinstance(body[0], _ast.Expr) and isinstance(body[0].value, _ast.Constant) \
-            and isinstance(body[0].value.value, str):
-        node.body = body[1:]
-    return _hashlib.sha256(_canon(node).encode()).hexdigest()
-
-
-def _feature_fingerprint(fns):
-    return _hashlib.sha256(" ".join(_fingerprint(f) for f in fns).encode()).hexdigest()[:16]
+_canon = _fp.canon
+_fingerprint = _fp.fingerprint
+_feature_fingerprint = _fp.combined
 
 
 # Fingerprints of the upstream code each feature reproduces; the same in DNA Chisel 3.2.12 – 3.2.16.
