@@ -26,12 +26,13 @@ pip install -e gpl3              # optional GPL-3.0 adapters (TreeSwift, toytree
 Each module patches its upstream library in place, or offers new faster functions:
 
 ```python
-from bio_rs import dendropy, eon, newick, obonet, pyliftover, vcfpy
+from bio_rs import dendropy, eon, newick, obonet, pyliftover, pyvcf, vcfpy
 dendropy.install()      # DendroPy SES-MPD/MNTD null models run in Rust
 eon.install()           # EoN.Gillespie_SIR / Gillespie_SIS run in Rust
 newick.install()        # newick.loads / load / read parse in Rust
 obonet.install()        # obonet.read_obo parses tag lines in Rust
 pyliftover.install()    # pyliftover.LiftOver.convert_coordinate uses a Rust index
+pyvcf.install()         # PyVCF3 (import vcf) parses the sample columns in Rust
 vcfpy.install()         # vcfpy.Reader parses the sample columns in Rust
 taxa, D = dendropy.patristic_matrix(tree)   # new: dense patristic distance matrix
 
@@ -59,6 +60,7 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 | obonet 1.1 | `get_sections` (used by `read_obo`), 360k lines | 1.27 s | 0.23 s | 5.4× |
 | newick 1.11 | `loads`, 20,000 leaves | 0.62 s | 0.076 s | 8.2× |
 | vcfpy 0.14 | `Reader`, 5,000 records × 100 samples | 2.72 s | 0.80 s | 3.4× |
+| PyVCF3 1.0.4 | `vcf.Reader`, 5,000 records × 100 samples | 2.11 s | 1.01 s | 2.1× |
 | EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
 | | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
 | propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
@@ -109,6 +111,16 @@ Notes · 说明
   unchanged. INFO, ALT and the record itself are still vcfpy's Python code.
   vcfpy：多样本 VCF 约 80% 的时间花在样本列，这部分在 Rust 里解析；没把握的值仍交给 vcfpy 自己转换，
   警告与报错不变。
+- **PyVCF3**: same idea for `Reader._parse_samples` (PyVCF3 wheels do not ship its Cython
+  helper, so this loop is pure Python). The `CallData` tuples and `_Call` objects are the same;
+  numbers Rust is not sure about go through Python's `int`/`float`, and values PyVCF3 would reject
+  are handed back to PyVCF3 so it raises its own error. 4,300 random VCFs gave identical
+  results. The sample loop itself is 3.5× faster; end to end it is 2.1× because every call
+  points back at its record, and collecting those reference cycles costs the same either way.
+  PyVCF3：同样把 `Reader._parse_samples` 放进 Rust（PyVCF3 的 wheel 不带 Cython 加速，这段是纯 Python）。
+  `CallData` 和 `_Call` 完全相同；没把握的数字交给 Python 的 `int`/`float`，PyVCF3 会报错的值交还给 PyVCF3。
+  4300 个随机 VCF 结果一致。样本循环本身快 3.5×；但每个 call 都引用回所属记录，回收这些循环引用的开销
+  两边一样，所以整体是 2.1×。
 - **EoN** (Epidemics on Networks): `Gillespie_SIR` and `Gillespie_SIS` pick the next event
   with `rng.choice(list)`, which converts the whole list of infected nodes or
   infected→susceptible links to an array on every event, so runs are quadratic. The Rust loop
@@ -143,6 +155,11 @@ wrappers. Rewriting those would not make them faster. The 44 tier-A libraries ar
 and ported in batches; the full list and status are in [docs/ROADMAP.md](docs/ROADMAP.md).
 Some tier-A libraries were measured and left alone because they are already fast enough:
 pyfaidx (index build 180 MB/s, random fetches about 10 µs) and screed (2.5 µs per FASTQ read).
+gfapy was measured too (4.9 s for 40,000 GFA lines), but the time goes to its line objects, whose
+fields are resolved through a dynamic `__getattribute__`; a Rust parser would still have to build
+the same objects, so it was left alone.
+一些 A 级库实测后决定不做：pyfaidx、screed 已经够快；gfapy 的时间主要花在靠动态 `__getattribute__` 取字段
+的行对象上，Rust 解析也绕不开创建这些对象。
 
 334 个库中：16 个已含 Rust，71 个核心已编译，92 个是时间花在外部程序或已编译依赖上的流程/框架，
 40 个是深度学习/GPU，71 个是网络接口、工作流、可视化或薄封装，重写它们不会更快。44 个 A 级库分批实测、
@@ -160,7 +177,7 @@ pyfaidx (index build 180 MB/s, random fetches about 10 µs) and screed (2.5 µs 
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet newick vcfpy EoN propy3 toytree treeswift
+pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 EoN propy3 toytree treeswift
 python -m pytest tests
 ```
 

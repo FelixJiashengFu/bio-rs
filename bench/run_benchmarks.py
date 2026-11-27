@@ -143,6 +143,26 @@ def bench_vcfpy(quick):
     return [(f"vcfpy Reader, {n} records x 100 samples", read, fast)]
 
 
+def bench_pyvcf(quick):
+    import vcf
+
+    from bio_rs import pyvcf as bp
+    n = 500 if quick else 5000
+    text = synthetic_vcf(100, n)
+
+    def read():
+        for rec in vcf.Reader(fsock=io.StringIO(text)):
+            rec.samples
+
+    def fast():
+        bp.install()
+        try:
+            read()
+        finally:
+            bp.uninstall()
+    return [(f"PyVCF3 Reader, {n} records x 100 samples", read, fast)]
+
+
 def bench_eon(quick):
     import EoN
     import networkx as nx
@@ -217,7 +237,7 @@ def main():
     args = ap.parse_args()
     rounds = 1 if args.quick else 3
     rows = []
-    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_eon, bench_propy, bench_gpl3):
+    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_eon, bench_propy, bench_gpl3):
         for name, up, fast in mk(args.quick):
             tu, tf = [], []
             for _ in range(rounds):

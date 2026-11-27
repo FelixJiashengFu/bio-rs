@@ -10,6 +10,7 @@ licence of the code it ports; the original copyright notices are reproduced here
 | `br-obonet`, `bio_rs.obonet` | obonet 1.1 (`get_sections`, `parse_tag_line`, `tag_line_pattern`) | © Daniel Himmelstein and contributors | BSD-2-Clause-Patent |
 | `br-newick`, `bio_rs.newick` | newick 1.11 (`NewickString`, `loads`, `Node.__init__` fields) | © Robert Forkel and contributors | Apache-2.0 |
 | `br-vcfpy`, `bio_rs.vcfpy` | vcfpy 0.14 (`RecordParser._handle_calls`, `parse_field_value`, `Call`) | © Manuel Holtgrewe and contributors | MIT |
+| `bio_rs.pyvcf` (`python/src/pyvcf.rs`) | PyVCF3 1.0.4 (`Reader._parse_samples`, `_map`, `_Call.__init__`) | © 2011–2012 Population Genetics Technologies Ltd; © 2011 John Dougherty | BSD-3-Clause AND MIT |
 | `br-eon`, `bio_rs.eon` | EoN 2.0 (`Gillespie_SIR`, `Gillespie_SIS`, `_ListDict_`) | © Joel C. Miller, Istvan Z. Kiss, Péter L. Simon and contributors | MIT |
 | `br-eon` (`npy.rs`, `ziggurat.rs`) | NumPy random distributions (`random_bounded_uint64`, `random_standard_exponential`, ziggurat tables) | © NumPy Developers | BSD-3-Clause |
 | `br-core` | CPython `sum()` float compensation (`Python/bltinmodule.c`) | © Python Software Foundation | PSF-2.0 |

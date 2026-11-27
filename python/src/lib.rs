@@ -9,6 +9,7 @@ mod trees;
 mod newick;
 mod vcfpy;
 mod eon;
+mod pyvcf;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -21,5 +22,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     newick::register(m)?;
     vcfpy::register(m)?;
     eon::register(m)?;
+    pyvcf::register(m)?;
     Ok(())
 }
