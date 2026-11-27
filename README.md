@@ -4,13 +4,14 @@
 
 bio-rs is the biology companion of [chem-rs](https://github.com/FelixJiashengFu/chem-rs) and
 [thermokin-rs](https://github.com/FelixJiashengFu/thermokin-rs). It starts from a catalog of 334
-biology Python libraries ([docs/ROADMAP.md](docs/ROADMAP.md)), keeps the ones whose time is
+biology Python libraries (what each one does: [docs/LIBRARIES.md](docs/LIBRARIES.md); tiers and plan:
+[docs/ROADMAP.md](docs/ROADMAP.md)), keeps the ones whose time is
 really spent in pure-Python loops, and moves exactly those loops to Rust. Every port is checked
 against the upstream library on the same inputs and must give **identical** results (same
 values bit for bit, same ordering, same exceptions), unless a README note says otherwise.
 
 bio-rs 是 chem-rs、thermokin-rs 的生物学姊妹项目。它从 334 个生物学 Python 库的目录出发
-（见 [docs/ROADMAP.md](docs/ROADMAP.md)），只挑出时间真正耗在纯 Python 循环里的库，把这些循环搬到
+（每个库做什么见 [docs/LIBRARIES.md](docs/LIBRARIES.md)，分级与计划见 [docs/ROADMAP.md](docs/ROADMAP.md)），只挑出时间真正耗在纯 Python 循环里的库，把这些循环搬到
 Rust。每个移植都在同样的输入上与上游库逐一比对，要求结果**完全一致**（数值逐位相同、顺序相同、
 报错相同），例外会在下文写明。
 
@@ -55,6 +56,73 @@ leaves, D = treeswift.distance_matrix_array(tree)
 每个模块提供 `install()` / `uninstall()`，就地替换上游函数；也有上游没有的新接口（例如
 `patristic_matrix`、`LiftOver.lift_array`）。超出快速路径的输入（不常见的类型、极端坐标等）会自动
 交还给上游原函数，所以行为与报错不变。
+
+<!-- libraries:begin -->
+## Libraries at a glance · 各个库是做什么的
+
+What each of the 49 libraries bio-rs has looked at is for, and what bio-rs does with it. The other 285 libraries of the catalog, one line each, are in [docs/LIBRARIES.md](docs/LIBRARIES.md). Speed-ups are taken from the benchmark table below.
+
+bio-rs 看过的 49 个库各自是做什么的，以及 bio-rs 对它们做了什么。目录里其余 285 个库每个一句话的说明见 [docs/LIBRARIES.md](docs/LIBRARIES.md)。加速倍数取自下面的基准表。
+
+### Accelerated · 已加速（21）
+
+| Library 库 | What it is for · 用途 | What bio-rs does · bio-rs 做了什么 | Speed-up 加速 |
+|---|---|---|---|
+| [pyliftover](https://pypi.org/project/pyliftover/) | Converts genome coordinates between assemblies using UCSC liftOver chain files (single points only); pure Python.<br>用 UCSC liftOver 链文件在不同基因组版本之间转换坐标（只支持单点）；纯 Python。 | Rust: the chain-file interval index and its lookups; adds batch and NumPy-array calls.<br>Rust：链文件的区间索引与查询；新增批量和 NumPy 数组接口。 | 2.2–19× |
+| [DendroPy](https://pypi.org/project/DendroPy/) | Reads, writes, simulates and analyses phylogenetic trees and character data, including community phylogenetics (SES-MPD/MNTD).<br>读写、模拟和分析系统发育树与性状数据，也包括群落系统发育（SES-MPD/MNTD）。 | Rust: SES-MPD / SES-MNTD null models; adds `patristic_matrix`.<br>Rust：SES-MPD / SES-MNTD 零模型；新增 `patristic_matrix`。 | 1.3–630× |
+| [obonet](https://pypi.org/project/obonet/) | Loads OBO-format ontologies (such as the Gene Ontology) into a NetworkX graph.<br>把 OBO 格式的本体（如基因本体 GO）读成 NetworkX 图。 | Rust: tag-line parsing (graph building stays in NetworkX).<br>Rust：标签行解析（建图仍由 NetworkX 完成）。 | 5.4× |
+| [newick](https://pypi.org/project/newick/) | Reads and writes the Newick tree format (python-newick).<br>读写 Newick 树格式（python-newick）。 | Rust: tokenising and subtree splitting in `loads` / `load` / `read`.<br>Rust：`loads` / `load` / `read` 里的分词和子树拆分。 | 8.2× |
+| [vcfpy](https://pypi.org/project/vcfpy/) | Reads and writes VCF files (including BGZF) in pure Python, with INFO and FORMAT fields as plain dicts.<br>纯 Python 读写 VCF（含 BGZF），INFO 和 FORMAT 字段是普通 dict，便于修改。 | Rust: sample-column parsing (`FORMAT` values and genotypes).<br>Rust：样本列（`FORMAT` 值和基因型）的解析。 | 3.4× |
+| [PyVCF3](https://pypi.org/project/PyVCF3/) | VCF v4.0/4.1 parser for Python 3; the maintained fork of PyVCF (`import vcf`).<br>Python 3 的 VCF 4.0/4.1 解析器，是 PyVCF 的维护分支（`import vcf`）。 | Rust: sample-column parsing (`Reader._parse_samples`).<br>Rust：样本列解析（`Reader._parse_samples`）。 | 2.1× |
+| [Pyvolve](https://pypi.org/project/Pyvolve/) | Simulates nucleotide, amino-acid and codon sequence evolution along a phylogeny under continuous-time Markov models.<br>在系统树上按连续时间马尔可夫模型模拟核苷酸、氨基酸和密码子序列的进化。 | Rust: the per-site evolution loop along each branch.<br>Rust：沿每条分支逐位点演化的循环。 | 8.4–14× |
+| [modlAMP](https://pypi.org/project/modlamp/) | Peptide and protein descriptors, sequence generation and in silico peptide design/QSAR, built for antimicrobial peptides.<br>肽和蛋白序列的描述符、序列生成与计算机辅助肽设计/QSAR，最初为抗菌肽而做。 | Rust: auto/cross-correlation, arc and isoelectric-point descriptors.<br>Rust：自相关/互相关、arc 和等电点描述符。 | 22–112× |
+| [PhenoGraph](https://pypi.org/project/PhenoGraph/) | Graph-based clustering of high-dimensional single-cell data: k-NN graph, Jaccard weights, then Louvain or Leiden communities.<br>高维单细胞数据的图聚类：先建 k 近邻图，用 Jaccard 加权，再做 Louvain 或 Leiden 社区发现。 | Rust: counting shared neighbours for the Jaccard-weighted graph.<br>Rust：Jaccard 加权图里共同近邻的计数。 | 8.9–42× |
+| [GOATOOLS](https://pypi.org/project/goatools/) | Gene Ontology enrichment (Fisher tests with multiple-testing correction) and GO DAG utilities.<br>基因本体富集分析（Fisher 检验加多重检验校正）和 GO 有向无环图工具。 | Rust: the comparisons inside Fisher's exact test (SciPy still computes the p-values), and `get_terms`.<br>Rust：Fisher 精确检验里的大小比较（p 值仍由 SciPy 计算），以及 `get_terms`。 | 1.5–4.1× |
+| [SigProfilerMatrixGenerator](https://pypi.org/project/SigProfilerMatrixGenerator/) | Builds the SBS, DBS and ID mutation-count matrices (the input to mutational-signature analysis) from variant files.<br>从变异文件生成 SBS、DBS、ID 突变计数矩阵（突变特征分析的输入）。 | Pure Python: dict-backed count tables instead of pandas `.at` reads and writes.<br>纯 Python：用字典计数表代替 pandas 的 `.at` 标量读写。 | 5.7× |
+| [DNA Chisel](https://pypi.org/project/dnachisel/) | Optimises DNA sequences under constraints and objectives (codon optimisation, avoiding sites and hairpins, GC content, ...).<br>在约束与目标下优化 DNA 序列（密码子优化、避开酶切位点和发夹、GC 含量等）。 | Rust: codon-usage matching, hairpin scan and k-mer uniqueness checks.<br>Rust：密码子使用匹配、发夹扫描和 k-mer 唯一性检查。 | 2.2–6.2× |
+| [LapTrack](https://pypi.org/project/laptrack/) | Tracks cells or particles across frames with the linear assignment (LAP) framework, including gap closing and track splitting/merging.<br>用线性分配（LAP）框架在帧间追踪细胞或粒子，支持间隙闭合与轨迹分裂/合并。 | Pure Python: array and list code instead of per-row pandas calls in gap closing, split/merge candidates and `tree_to_dataframe`.<br>纯 Python：间隙闭合、分裂/合并候选和 `tree_to_dataframe` 里用数组和列表代替逐行的 pandas 调用。 | 6.8–20× |
+| [atomium](https://pypi.org/project/atomium/) | Reads, edits and writes macromolecular structures (.pdb, .cif, .mmtf) as chain, residue and atom objects, with spatial queries.<br>以链、残基、原子对象读取、编辑和写出大分子结构（.pdb、.cif、.mmtf），并支持空间邻近查询。 | Pure Python: `atoms_in_sphere` (behind `nearby_atoms` and friends) without the N×N distance matrix.<br>纯 Python：`atoms_in_sphere`（`nearby_atoms` 等的底层）不再构造 N×N 距离矩阵。 | 10–19× |
+| [python-ihm](https://pypi.org/project/ihm/) | Reads and writes mmCIF and BinaryCIF files for integrative/hybrid modelling (IHM).<br>读写整合/杂合建模（IHM）的 mmCIF 与 BinaryCIF 文件。 | Rust: formatting of mmCIF loop rows in `ihm.dumper.write`.<br>Rust：`ihm.dumper.write` 里 mmCIF 循环表行的格式化。 | 2.3× |
+| [EoN](https://pypi.org/project/EoN/) | Simulates SIR/SIS (and more general) epidemics on networks and solves the matching ODE approximations, on top of NetworkX.<br>在网络上模拟 SIR/SIS（及更一般的）流行病，并求解对应的常微分方程近似；基于 NetworkX。 | Rust: the event loops of `Gillespie_SIR` and `Gillespie_SIS`.<br>Rust：`Gillespie_SIR` 和 `Gillespie_SIS` 的事件循环。 | 470× |
+| [propy3](https://pypi.org/project/propy3/) | Computes protein sequence descriptors: composition, autocorrelation, CTD, quasi-sequence-order and pseudo-amino-acid composition (Python 3 port of propy).<br>计算蛋白序列描述符：组成、自相关、CTD、准序列序和伪氨基酸组成（propy 的 Python 3 版本）。 | Rust: summing the residue-pair look-ups along the sequence in `GetALL` (adapter in the GPL-2.0 package `bio-rs-gpl`).<br>Rust：`GetALL` 里沿序列对残基对查表值求和（适配层在 GPL-2.0 包 `bio-rs-gpl` 里）。 | 50× |
+| [baltic](https://pypi.org/project/baltic/) | Parses, manipulates and plots annotated phylogenetic trees, such as BEAST MCC trees.<br>解析、操作并绘制带注释的系统树，例如 BEAST 的 MCC 树。 | Pure Python: linear-time `make_tree` and branch-sorting layout (both were quadratic).<br>纯 Python：线性时间的 `make_tree` 和分支排序布局（原本都是二次的）。 | 6.1–9.1× |
+| [peptides.py](https://pypi.org/project/peptides/) | Physicochemical properties, indices and descriptors for amino-acid sequences (a port of the R package Peptides).<br>氨基酸序列的理化性质、指数和描述符（R 包 Peptides 的移植）。 | Rust: all 102 scales of `Peptide.descriptors()` in one call.<br>Rust：`Peptide.descriptors()` 的 102 个标度一次算完。 | 40× |
+| [toytree](https://pypi.org/project/toytree/) | Parses, plots and manipulates phylogenetic trees, with numerical and evolutionary analyses.<br>解析、绘制、操作系统发育树，并支持数值与进化分析。 | Pure Python: keys a dict by `id(node)` instead of `hash(repr(node))`, which made tree parsing quadratic.<br>纯 Python：字典改用 `id(node)` 作键，而不是 `hash(repr(node))`（后者让树解析变成二次）。 | 128× |
+| [TreeSwift](https://pypi.org/project/treeswift/) | Parses, traverses and manipulates large rooted trees quickly (pure Python).<br>快速解析、遍历和操作大型有根树（纯 Python）。 | Rust: the pairwise distance computation; adds a NumPy-array `distance_matrix_array`.<br>Rust：两两距离的计算；新增返回 NumPy 数组的 `distance_matrix_array`。 | 2.3–43× |
+
+### Measured and left alone · 实测后没有加速（28）
+
+| Library 库 | What it is for · 用途 | Why it was left alone · 为什么没做 |
+|---|---|---|
+| [gfapy](https://pypi.org/project/gfapy/) | Parses, edits and writes GFA1/GFA2 sequence graphs (assembly, variation and splicing graphs).<br>解析、编辑和写出 GFA1/GFA2 序列图（组装图、变异图、剪接图）。 | Time goes to line objects whose fields are resolved through a dynamic `__getattribute__`; a Rust parser would still build the same objects.<br>时间花在靠动态 `__getattribute__` 取字段的行对象上；Rust 解析也得创建同样的对象。 |
+| [PhyKIT](https://pypi.org/project/phykit/) | UNIX shell toolkit for processing and analysing phylogenomic data (alignments and trees).<br>处理和分析系统发育基因组数据（比对和树）的命令行工具集。 | Already uses NumPy: each command takes under 0.3 s.<br>本来就用 NumPy：每条命令不到 0.3 秒。 |
+| [ETE Toolkit](https://pypi.org/project/ete3/) | Explores, annotates and visualises phylogenetic trees.<br>浏览、注释和可视化系统发育树。 | ETE 4 already does its tree work in Cython; ETE 3 no longer imports on Python 3.13.<br>ETE 4 的树操作已是 Cython；ETE 3 在 Python 3.13 上已无法导入。 |
+| [pyfaidx](https://pypi.org/project/pyfaidx/) | Random access to FASTA subsequences through a samtools-compatible index.<br>通过兼容 samtools 的索引随机读取 FASTA 子序列。 | Already fast: index build 180 MB/s, random fetches about 10 µs.<br>已经够快：建索引约 180 MB/s，随机读取约 10 µs。 |
+| [screed](https://pypi.org/project/screed/) | Loads FASTA/FASTQ sequences (short-read utilities from the khmer project).<br>读取 FASTA/FASTQ 序列（khmer 项目的短读段工具）。 | Already fast: 2.5 µs per FASTQ read.<br>已经够快：每条 FASTQ 读段约 2.5 µs。 |
+| [CAI](https://pypi.org/project/CAI/) | Computes the Codon Adaptation Index (Sharp and Li, 1987).<br>计算密码子适应指数（Sharp 和 Li，1987）。 | About 0.3 ms per gene, mostly the `gmean` wrapper; a bit-identical replacement would have to reproduce NumPy's SIMD `log`/`exp`. 1.0.3 also no longer installs with current setuptools.<br>每个基因约 0.3 ms，大部分是 `gmean` 包装层；逐位一致得复现 NumPy 的 SIMD `log`/`exp`。1.0.3 也已装不上新版 setuptools。 |
+| [Scrublet](https://pypi.org/project/scrublet/) | Detects doublets in single-cell RNA-seq data.<br>检测单细胞 RNA-seq 数据中的双细胞。 | Time is in annoy's C++ neighbour search.<br>时间花在 annoy（C++）的近邻搜索上。 |
+| [Scanorama](https://pypi.org/project/scanorama/) | Integrates heterogeneous single-cell datasets by panoramic stitching.<br>用全景拼接整合异质的单细胞数据集。 | annoy (C++), scikit-learn and NumPy dominate; replacing `intervaltree` made `integrate` only 1.17× faster.<br>时间主要在 annoy（C++）、scikit-learn 和 NumPy；换掉 `intervaltree` 只让 `integrate` 快 1.17×。 |
+| [BBKNN](https://pypi.org/project/bbknn/) | Builds a batch-balanced k-nearest-neighbour graph for integrating single-cell batches.<br>构建批次平衡的 k 近邻图，用于整合单细胞批次。 | Time is in annoy's C++ neighbour search.<br>时间花在 annoy（C++）的近邻搜索上。 |
+| [Palantir](https://pypi.org/project/palantir/) | Infers pseudotime and cell-fate probabilities along differentiation trajectories.<br>沿分化轨迹推断伪时间和细胞命运概率。 | Already vectorised: 5,000 cells in 1.2 s.<br>已经向量化：5,000 个细胞 1.2 秒。 |
+| [CellTypist](https://pypi.org/project/celltypist/) | Annotates cell types in scRNA-seq data with logistic-regression models (built-in or custom).<br>用逻辑回归模型（内置或自定义）注释 scRNA-seq 数据的细胞类型。 | Time is in scikit-learn, numba and scanpy.<br>时间花在 scikit-learn、numba 和 scanpy 上。 |
+| [gffpandas](https://pypi.org/project/gffpandas/) | Reads GFF3 annotations into pandas data frames.<br>把 GFF3 注释读入 pandas 数据框。 | Time is in pandas: 200,000 GFF lines in 0.2 s.<br>时间在 pandas 里：20 万行 GFF 0.2 秒。 |
+| [PyDESeq2](https://pypi.org/project/pydeseq2/) | Differential expression analysis for RNA-seq counts, a Python implementation of DESeq2.<br>RNA-seq 计数数据的差异表达分析，DESeq2 的 Python 实现。 | About 6 ms per gene in SciPy's L-BFGS-B, LAPACK and special functions, which cannot be matched bit for bit; it has its own `n_cpus` parallelism.<br>每个基因约 6 ms 花在 SciPy 的 L-BFGS-B、LAPACK 和特殊函数上，无法逐位复现；它自带 `n_cpus` 并行。 |
+| [pydna](https://pypi.org/project/pydna/) | Simulates cloning, PCR, restriction digests and homologous-recombination/Gibson assembly on double-stranded DNA.<br>对双链 DNA 模拟克隆、PCR、酶切以及同源重组/Gibson 组装。 | Assembly uses the C extension `pydivsufsort` and Biopython regexes: a 5-fragment assembly takes 0.06 s.<br>组装用 C 扩展 `pydivsufsort` 和 Biopython 正则：5 片段组装 0.06 秒。 |
+| [DnaCauldron](https://pypi.org/project/dnacauldron/) | Simulates Golden Gate, Gibson and other DNA cloning assemblies.<br>模拟 Golden Gate、Gibson 等 DNA 克隆组装。 | Simulates assemblies in 0.06 s on top of Biopython and networkx.<br>组装模拟 0.06 秒，底层是 Biopython 和 networkx。 |
+| [GoldenHinges](https://pypi.org/project/goldenhinges/) | Finds sets of compatible overhangs, and the cut points that produce them, for multipart assembly such as Golden Gate.<br>为 Golden Gate 等多片段组装找出相互兼容的粘性末端集合，以及产生它们的切割位置。 | Needs the Numberjack C++ solver.<br>依赖 Numberjack 这个 C++ 求解器。 |
+| [geneblocks](https://pypi.org/project/geneblocks/) | Compares DNA sequences: finds common blocks in a group of sequences and the differences between two.<br>比较 DNA 序列：找出一组序列的共同区块，以及两条序列之间的差异。 | `DiffBlocks` and `CommonBlocks` call the external NCBI BLAST program.<br>`DiffBlocks` 和 `CommonBlocks` 要调用外部的 NCBI BLAST 程序。 |
+| [genedom](https://pypi.org/project/genedom/) | Domesticates genetic parts: edits their sequences to fit an assembly standard and writes reports.<br>遗传元件“驯化”：修改序列使其符合组装标准，并生成报告。 | Thin wrapper: runs DNA Chisel, then renders PDF reports (weasyprint, tinycss2, fontTools), so it inherits the DNA Chisel speed-up.<br>薄封装：先跑 DNA Chisel 再渲染 PDF 报告（weasyprint、tinycss2、fontTools），自动享受 DNA Chisel 的加速。 |
+| [saboteurs](https://pypi.org/project/saboteurs/) | Detects bad elements ("weakest links") from success/failure data, e.g. DNA parts behind failed assemblies.<br>从成功/失败数据中找出有问题的元素（“最薄弱环节”），例如导致组装失败的 DNA 元件。 | Time is in SciPy's L-BFGS-B and scikit-learn; the logical analysis takes 4 ms for 600 groups.<br>时间在 SciPy 的 L-BFGS-B 和 scikit-learn；逻辑分析 600 组只要 4 ms。 |
+| [trackpy](https://pypi.org/project/trackpy/) | Locates particles in images and links them into trajectories (Crocker-Grier).<br>在图像中定位粒子并连成轨迹（Crocker-Grier 算法）。 | numba code: `link` takes 0.27 s for 60,000 points; `locate` runs in SciPy and numba.<br>numba 代码：`link` 链接 6 万个点 0.27 秒；`locate` 在 SciPy 和 numba 里。 |
+| [Skan](https://pypi.org/project/skan/) | Analyses skeleton images of thin, network-like objects: branches, junctions and lengths.<br>分析细长网络状物体的骨架图像：分支、交点和长度。 | numba: 38,000 skeleton pixels in 0.06 s.<br>numba：3.8 万个骨架像素 0.06 秒。 |
+| [Elephant](https://pypi.org/project/elephant/) | Analyses neurophysiological data: spike trains, LFP and analog signals.<br>分析神经电生理数据：峰电位序列、LFP 和模拟信号。 | Statistics, correlations, synchrony and assembly detection take milliseconds to under a second.<br>统计、相关、同步度和细胞集群检测都在毫秒到亚秒级。 |
+| [pingouin](https://pypi.org/project/pingouin/) | Statistics on pandas: ANOVA, post-hoc tests, correlations, regression, effect sizes and power.<br>基于 pandas 的统计包：方差分析、事后检验、相关、回归、效应量和功效分析。 | 2-3 ms per call, spent building pandas result tables around SciPy.<br>每次调用 2–3 ms，花在围绕 SciPy 构建 pandas 结果表上。 |
+| [MedPy](https://pypi.org/project/MedPy/) | Medical (high-dimensional) image processing, with metrics and graph-cut tools.<br>医学（高维）图像处理，含评价指标与图割工具。 | Distance metrics sit in SciPy's distance transform (0.46 s on 860,000 voxels); the graph cut is a compiled extension.<br>距离度量在 SciPy 的距离变换里（86 万体素 0.46 秒）；图割是已编译的扩展。 |
+| [PeptideBuilder](https://pypi.org/project/PeptideBuilder/) | Builds model peptide structures from specified backbone and side-chain geometry (needs Biopython).<br>按指定的主链和侧链几何构建模型肽结构（依赖 Biopython）。 | 80% of the time is Biopython's `Vector.__pow__` (three `numpy.linalg.det` calls per cross product); a bit-identical result would mean reproducing OpenBLAS's LU factorisation on every CPU.<br>80% 的时间在 Biopython 的 `Vector.__pow__`（每个叉积三次 `numpy.linalg.det`）；要逐位一致就得在每种 CPU 上复现 OpenBLAS 的 LU 分解。 |
+| [pdbeccdutils](https://pypi.org/project/pdbeccdutils/) | Parses and processes small molecules from the wwPDB chemical component dictionary (PDBe).<br>解析并处理 wwPDB 化学组分字典（PDBe）里的小分子。 | About 1.75 ms per 47-atom component, spent in RDKit sanitisation and gemmi.<br>每个 47 原子的组分约 1.75 ms，花在 RDKit 的 sanitize 和 gemmi 上。 |
+| [DockQ](https://pypi.org/project/dockq/) | Quality measure for docking models of proteins, nucleic acids and small molecules.<br>蛋白质、核酸和小分子对接模型的质量评分。 | Interface analysis is Cython plus NumPy: 0.07 s for two 4,152-atom chains.<br>界面分析是 Cython 加 NumPy：两条 4152 原子链 0.07 秒。 |
+| [pdb_numpy](https://pypi.org/project/pdb-numpy/) | Reads, edits and writes PDB/mmCIF coordinates with NumPy; deprecated upstream in favour of pdb_cpp.<br>用 NumPy 读取、编辑和写出 PDB/mmCIF 坐标；上游已弃用，改推荐 pdb_cpp。 | Already parses with Cython: 41,520 atoms in 0.22 s.<br>解析已是 Cython：41,520 个原子 0.22 秒。 |
+<!-- libraries:end -->
 
 ## What is accelerated · 加速了什么
 
@@ -450,6 +518,9 @@ pdb_numpy 的解析已是 Cython（41,520 原子 0.22 秒），写出 0.5 秒是
 - `gpl/`: `bio-rs-gpl` (GPL-2.0-only) and `gpl3/`: `bio-rs-gpl3` (GPL-3.0-only), pure-Python
   adapters for GPL-licensed upstreams; the main wheel never imports them.
 - `tests/`: comparisons against the upstream libraries; `bench/`: benchmarks.
+- `docs/`: [ROADMAP.md](docs/ROADMAP.md) (tiers, batches, results) and
+  [LIBRARIES.md](docs/LIBRARIES.md) (what each of the 334 libraries is for).
+  `docs/`：分级、批次与结果见 ROADMAP.md；334 个库各自做什么见 LIBRARIES.md。
 - `licenses/`: the upstream licence files, reproduced in full. 上游许可证全文。
 
 ## Testing · 测试

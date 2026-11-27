@@ -6,6 +6,8 @@
 
 The catalog lists 334 libraries. Tiers come from each library's release files (pure-Python vs compiled), its source layout, and profiling of the candidates.
 
+每个库做什么见 [LIBRARIES.md](LIBRARIES.md) · What each library is for: [LIBRARIES.md](LIBRARIES.md).
+
 ## 分级 Tiers
 
 | 级别 Tier | 含义 Meaning | 数量 Count | 处理 Action |
