@@ -12,6 +12,7 @@ mod eon;
 mod nprng;
 mod pyvcf;
 mod pyvolve;
+mod modlamp;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -27,5 +28,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     eon::register(m)?;
     pyvcf::register(m)?;
     pyvolve::register(m)?;
+    modlamp::register(m)?;
     Ok(())
 }

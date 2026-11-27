@@ -24,6 +24,96 @@ pub fn py_sum(xs: impl IntoIterator<Item = f64>, compensated: bool) -> f64 {
     s
 }
 
+/// A Python number as CPython's `sum()` sees it: an exact `int` or a `float`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Num {
+    Int(i64),
+    Float(f64),
+}
+
+impl Num {
+    /// `float(x)`, correctly rounded like `PyLong_AsDouble`.
+    #[inline]
+    pub fn as_f64(self) -> f64 {
+        match self {
+            Num::Int(i) => i as f64,
+            Num::Float(f) => f,
+        }
+    }
+
+    /// `a * b`: exact for two ints, otherwise `float(a) * float(b)`.
+    /// The caller keeps int products inside `i64`.
+    #[inline]
+    pub fn times(self, b: Num) -> Num {
+        match (self, b) {
+            (Num::Int(x), Num::Int(y)) => Num::Int(x * y),
+            _ => Num::Float(self.as_f64() * b.as_f64()),
+        }
+    }
+}
+
+/// CPython's `sum()` from the start value 0 over exact ints and floats (`builtin_sum_impl`,
+/// © Python Software Foundation, PSF-2.0): ints accumulate exactly until the first float `x`,
+/// which gives `float(int_sum) + x`; after that floats are added with Neumaier compensation
+/// (CPython >= 3.12, `compensated = true`) and ints as `(double)value` without compensation.
+/// The caller keeps every partial int sum inside `i64` (CPython's C-long fast path).
+#[derive(Clone, Copy, Debug)]
+pub struct PySum {
+    i: i64,
+    f: f64,
+    c: f64,
+    floating: bool,
+    compensated: bool,
+}
+
+impl PySum {
+    #[inline]
+    pub fn new(compensated: bool) -> Self {
+        PySum { i: 0, f: 0.0, c: 0.0, floating: false, compensated }
+    }
+
+    #[inline]
+    pub fn add(&mut self, x: Num) {
+        match x {
+            Num::Int(v) => {
+                if self.floating {
+                    self.f += v as f64;
+                } else {
+                    self.i += v;
+                }
+            }
+            Num::Float(x) => {
+                if !self.floating {
+                    self.floating = true;
+                    self.f = self.i as f64 + x;
+                    return;
+                }
+                let t = self.f + x;
+                if self.compensated {
+                    if self.f.abs() >= x.abs() {
+                        self.c += (self.f - t) + x;
+                    } else {
+                        self.c += (x - t) + self.f;
+                    }
+                }
+                self.f = t;
+            }
+        }
+    }
+
+    #[inline]
+    pub fn finish(self) -> Num {
+        if !self.floating {
+            return Num::Int(self.i);
+        }
+        let mut f = self.f;
+        if self.c != 0.0 && self.c.is_finite() {
+            f += self.c;
+        }
+        Num::Float(f)
+    }
+}
+
 /// `numpy.sum` of a contiguous float64 array: `0.0 +` NumPy's pairwise summation
 /// (`pairwise_sum` in numpy/_core/src/umath/loops_utils.h.src, © NumPy Developers,
 /// BSD-3-Clause): plain loop below 8 values, 8 accumulators up to 128, halves above.
@@ -97,6 +187,24 @@ mod tests {
         assert_eq!(py_sum([1e100, 1.0, -1e100], true), 1.0);
         assert_eq!(py_sum([1e100, 1.0, -1e100], false), 0.0);
         assert_eq!(py_sum([], true), 0.0);
+    }
+
+    fn mixed(xs: &[Num]) -> Num {
+        let mut s = PySum::new(true);
+        xs.iter().for_each(|&x| s.add(x));
+        s.finish()
+    }
+
+    #[test]
+    fn mixed_sum() {
+        use Num::{Float as F, Int as I};
+        // Values checked against CPython 3.13 `sum()`.
+        assert_eq!(mixed(&[F(1e16), I(1), I(1), I(1), I(1)]), F(1e16));
+        assert_eq!(mixed(&[F(1e16), F(1.0), F(1.0), F(1.0), F(1.0)]), F(1.0000000000000004e16));
+        assert_eq!(mixed(&[I(1), F(1e16), I(1), I(1), I(1)]), F(1e16));
+        assert_eq!(mixed(&[I(1 << 60), F(1.5)]), F(1.152921504606847e18));
+        assert_eq!(mixed(&[I(2), I(3)]), I(5));
+        assert_eq!(mixed(&[]), I(0));
     }
 
     #[test]

@@ -1,0 +1,11 @@
+[package]
+name = "br-modlamp"
+description = "modlAMP's auto- and cross-correlation peptide descriptors with CPython-exact mixed int/float sums"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-3-Clause AND PSF-2.0"
+publish = false
+
+[dependencies]
+br-core = { path = "../br-core" }

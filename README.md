@@ -26,9 +26,10 @@ pip install -e gpl3              # optional GPL-3.0 adapters (baltic, peptides, 
 Each module patches its upstream library in place, or offers new faster functions:
 
 ```python
-from bio_rs import dendropy, eon, newick, obonet, pyliftover, pyvcf, pyvolve, vcfpy
+from bio_rs import dendropy, eon, modlamp, newick, obonet, pyliftover, pyvcf, pyvolve, vcfpy
 dendropy.install()      # DendroPy SES-MPD/MNTD null models run in Rust
 eon.install()           # EoN.Gillespie_SIR / Gillespie_SIS run in Rust
+modlamp.install()       # modlAMP auto/cross-correlation, arc and pI descriptors in Rust
 newick.install()        # newick.loads / load / read parse in Rust
 obonet.install()        # obonet.read_obo parses tag lines in Rust
 pyliftover.install()    # pyliftover.LiftOver.convert_coordinate uses a Rust index
@@ -66,6 +67,10 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 | PyVCF3 1.0.4 | `vcf.Reader`, 5,000 records × 100 samples | 2.11 s | 1.01 s | 2.1× |
 | Pyvolve 1.1 | `Evolver`, 50 taxa × 2,000 nucleotide sites | 2.11 s | 0.15 s | 14× |
 | | `Evolver`, 50 taxa × 300 codons (GY) | 0.50 s | 0.060 s | 8.4× |
+| modlAMP 4.3.3 | `calculate_crosscorr(7)`, 3,000 peptides, z5 scale (upstream on 4 cores via joblib) | 0.42 s | 0.0097 s | 43× |
+| | `calculate_autocorr(7)`, 3,000 peptides, z5 scale | 0.15 s | 0.0069 s | 22× |
+| | `calculate_arc()`, 3,000 peptides, peparc scale | 0.70 s | 0.014 s | 49× |
+| | `GlobalDescriptor.isoelectric_point()`, 3,000 peptides | 0.31 s | 0.0027 s | 112× |
 | EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
 | | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
 | propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
@@ -142,6 +147,28 @@ Notes · 说明
   直接从 `Evolver` 自己的 NumPy `Generator` 按 NumPy 算法取均匀随机数，用同样的累加顺序选状态，
   所以序列、祖先序列、替换计数和随机数状态都完全一致（四种 NumPy 位生成器都验证过）。
   矩阵指数、替换计数和打乱仍是 Pyvolve 自己的代码；Gillespie 算法（`algorithm=1`）仍走 Pyvolve。
+- **modlAMP**: `calculate_autocorr` / `calculate_crosscorr` send each peptide through joblib to
+  pure-Python loops that multiply scale values and add them with the builtin `sum()`. Most
+  modlAMP scales mix `int` and `float` values, and `sum()` adds int products exactly until the
+  first float product, then switches to floats (with Neumaier compensation on Python ≥ 3.12 but
+  not for the int products that follow). The Rust kernel follows exactly that arithmetic, checked
+  on Python 3.11 and 3.13, on all 27 built-in scales and on random mixed scales, so the
+  descriptor arrays are identical bit for bit. `calculate_arc` walks the 18 helical-wheel
+  positions with NumPy scalar indexing; Rust takes the same branches. `isoelectric_point`
+  recounts the residues for every bisection step; Rust counts once and repeats the same
+  bisection, which only needs the sign of `round(charge, 3)` (positive exactly when
+  `charge >= 0.0005`). Both the correlation and pI paths run a self-test against modlAMP on
+  first use, and anything upstream would reject (window longer than a peptide, unknown residue,
+  unusual scale values) is handed back to modlAMP. Sequences run in parallel; every value is
+  computed by one thread in upstream's order, so results do not depend on the thread count.
+  modlAMP：自相关/互相关描述符逐条经 joblib 调用纯 Python 循环，标度值相乘后用内置 `sum()` 相加。
+  modlAMP 的标度大多是 `int` 和 `float` 混合，`sum()` 会先精确累加整数乘积，遇到第一个浮点乘积后才
+  转为浮点（Python ≥ 3.12 对浮点项做 Neumaier 补偿，但之后的整数项不补偿）。Rust 内核严格复现这套算术，
+  在 Python 3.11 和 3.13、27 个内置标度和随机混合标度上验证，结果逐位一致。`calculate_arc` 原本用 NumPy
+  标量索引遍历螺旋轮的 18 个位置，Rust 走同样的分支。`isoelectric_point` 每一步二分都重新数一遍残基，
+  Rust 只数一次、重复同样的二分；二分只看 `round(charge, 3)` 的符号（`charge >= 0.0005` 时恰为正）。
+  相关和 pI 两条路径首次使用时都会与 modlAMP 自检；上游会报错的输入（窗口比肽段长、未知残基、特殊标度值）
+  交还 modlAMP。多条序列并行计算，但每个值由一个线程按上游顺序算出，结果与线程数无关。
 - **EoN** (Epidemics on Networks): `Gillespie_SIR` and `Gillespie_SIS` pick the next event
   with `rng.choice(list)`, which converts the whole list of infected nodes or
   infected→susceptible links to an array on every event, so runs are quadratic. The Rust loop
@@ -199,8 +226,11 @@ start-up included, on a 200 × 5,000 alignment or a 1,000-tip tree).
 gfapy was measured too (4.9 s for 40,000 GFA lines), but the time goes to its line objects, whose
 fields are resolved through a dynamic `__getattribute__`; a Rust parser would still have to build
 the same objects, so it was left alone.
+modlAMP's other descriptors take 0.1 s or less for 3,000 peptides, except `calculate_profile`, whose
+time goes to one `scipy.stats.linregress` call per peptide.
 一些 A 级库实测后决定不做：pyfaidx、screed、PhyKIT 已经够快；gfapy 的时间主要花在靠动态 `__getattribute__` 取字段
-的行对象上，Rust 解析也绕不开创建这些对象。
+的行对象上，Rust 解析也绕不开创建这些对象。modlAMP 其余描述符 3000 条肽段都在 0.1 秒左右或更少，`calculate_profile`
+的时间花在每条肽段一次的 `scipy.stats.linregress` 上。
 
 334 个库中：16 个已含 Rust，71 个核心已编译，92 个是时间花在外部程序或已编译依赖上的流程/框架，
 40 个是深度学习/GPU，71 个是网络接口、工作流、可视化或薄封装，重写它们不会更快。44 个 A 级库分批实测、
@@ -219,7 +249,7 @@ the same objects, so it was left alone.
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve EoN propy3 baltic peptides toytree treeswift
+pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp EoN propy3 baltic peptides toytree treeswift
 python -m pytest tests
 ```
 

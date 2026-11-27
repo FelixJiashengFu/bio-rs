@@ -195,6 +195,37 @@ def bench_pyvolve(quick):
     return out
 
 
+def bench_modlamp(quick):
+    from modlamp.descriptors import GlobalDescriptor, PeptideDescriptor
+
+    from bio_rs import modlamp as bm
+    bm.enabled(), bm.pi_enabled()  # one-time self-tests against upstream
+    rnd = random.Random(2)
+    n = 300 if quick else 3000
+    seqs = ["".join(rnd.choice("ACDEFGHIKLMNPQRSTVWY") for _ in range(rnd.randint(10, 50))) for _ in range(n)]
+    out = []
+    for label, scale, call in (("calculate_crosscorr(7), pepcats", "pepcats", lambda d: d.calculate_crosscorr(7)),
+                               ("calculate_crosscorr(7), z5 (mixed int/float)", "z5",
+                                lambda d: d.calculate_crosscorr(7)),
+                               ("calculate_autocorr(7), z5", "z5", lambda d: d.calculate_autocorr(7)),
+                               ("calculate_arc(), peparc", "peparc", lambda d: d.calculate_arc()),
+                               ("isoelectric_point()", None, lambda d: d.isoelectric_point())):
+        d = GlobalDescriptor(seqs) if scale is None else PeptideDescriptor(seqs, scale)
+
+        def run(d=d, call=call):
+            call(d)
+
+        def fast(run=run):
+            bm.install()
+            try:
+                run()
+            finally:
+                bm.uninstall()
+        run()  # start joblib's worker pool outside the timing
+        out.append((f"modlAMP {label}, {n} peptides of 10-50 aa", run, fast))
+    return out
+
+
 def bench_eon(quick):
     import EoN
     import networkx as nx
@@ -313,7 +344,7 @@ def main():
     args = ap.parse_args()
     rounds = 1 if args.quick else 3
     rows = []
-    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_eon, bench_propy, bench_gpl3):
+    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_eon, bench_propy, bench_gpl3):
         for name, up, fast in mk(args.quick):
             tu, tf = [], []
             for _ in range(rounds):

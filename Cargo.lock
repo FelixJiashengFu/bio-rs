@@ -24,6 +24,7 @@ dependencies = [
  "br-core",
  "br-dendropy",
  "br-eon",
+ "br-modlamp",
  "br-newick",
  "br-nprandom",
  "br-obonet",
@@ -67,6 +68,13 @@ name = "br-eon"
 version = "0.1.0"
 dependencies = [
  "br-nprandom",
+]
+
+[[package]]
+name = "br-modlamp"
+version = "0.1.0"
+dependencies = [
+ "br-core",
 ]
 
 [[package]]

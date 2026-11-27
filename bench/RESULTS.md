@@ -2,7 +2,7 @@
 
 `python bench/run_benchmarks.py`, Python 3.13.18, NumPy 2.5.5, Linux x86-64 cloud VM (4 vCPU), release build, 2026-11-27.
 Best of 3 interleaved rounds. Every bio-rs result was checked equal to upstream by the tests in `tests/`.
-The EoN, PyVCF3, Pyvolve, peptides and baltic rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` / `bench_gpl3` alone on the same machine.
+The EoN, PyVCF3, Pyvolve, modlAMP, peptides and baltic rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` / `bench_modlamp` / `bench_gpl3` alone on the same machine. modlAMP's own correlation and arc methods use joblib on all 4 cores; its worker pool is started before timing.
 
 ```
 pyliftover convert_coordinate ×200000: upstream 1.1708 s, bio-rs 0.5413 s, 2.2x
@@ -17,6 +17,11 @@ vcfpy Reader, 5000 records x 100 samples: upstream 2.7219 s, bio-rs 0.7959 s, 3.
 PyVCF3 Reader, 5000 records x 100 samples: upstream 2.1100 s, bio-rs 1.0105 s, 2.1x
 Pyvolve Evolver, 50 taxa, 2000 sites, nucleotide: upstream 2.1055 s, bio-rs 0.1483 s, 14.2x
 Pyvolve Evolver, 50 taxa, 300 sites, codon (GY, omega=0.5): upstream 0.5049 s, bio-rs 0.0604 s, 8.4x
+modlAMP calculate_crosscorr(7), pepcats, 3000 peptides of 10-50 aa: upstream 0.4505 s, bio-rs 0.0111 s, 40.7x
+modlAMP calculate_crosscorr(7), z5 (mixed int/float), 3000 peptides of 10-50 aa: upstream 0.4215 s, bio-rs 0.0097 s, 43.3x
+modlAMP calculate_autocorr(7), z5, 3000 peptides of 10-50 aa: upstream 0.1495 s, bio-rs 0.0069 s, 21.6x
+modlAMP calculate_arc(), peparc, 3000 peptides of 10-50 aa: upstream 0.7003 s, bio-rs 0.0143 s, 48.9x
+modlAMP isoelectric_point(), 3000 peptides of 10-50 aa: upstream 0.3064 s, bio-rs 0.0027 s, 111.8x
 propy3 GetALL, 500 residues (bio-rs-gpl): upstream 3.0162 s, bio-rs 0.0598 s, 50.4x
 TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3): upstream 1.1217 s, bio-rs 0.4913 s, 2.3x
 TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3): upstream 1.0520 s, bio-rs 0.0245 s, 42.9x
@@ -42,6 +47,11 @@ EoN Gillespie_SIS, 2000 nodes, tmax=5: upstream 1.8544 s, bio-rs 0.0039 s, 470.4
 | PyVCF3 Reader, 5000 records x 100 samples | 2.11 s | 1.01 s | 2.1× |
 | Pyvolve Evolver, 50 taxa, 2000 sites, nucleotide | 2.11 s | 0.148 s | 14.2× |
 | Pyvolve Evolver, 50 taxa, 300 sites, codon (GY, omega=0.5) | 0.505 s | 0.0604 s | 8.4× |
+| modlAMP calculate_crosscorr(7), pepcats, 3000 peptides of 10-50 aa | 0.451 s | 0.0111 s | 40.7× |
+| modlAMP calculate_crosscorr(7), z5 (mixed int/float), 3000 peptides of 10-50 aa | 0.422 s | 0.0097 s | 43.3× |
+| modlAMP calculate_autocorr(7), z5, 3000 peptides of 10-50 aa | 0.15 s | 0.0069 s | 21.6× |
+| modlAMP calculate_arc(), peparc, 3000 peptides of 10-50 aa | 0.7 s | 0.0143 s | 48.9× |
+| modlAMP isoelectric_point(), 3000 peptides of 10-50 aa | 0.306 s | 0.0027 s | 111.8× |
 | propy3 GetALL, 500 residues (bio-rs-gpl) | 3.02 s | 0.0598 s | 50.4× |
 | TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3) | 1.12 s | 0.491 s | 2.3× |
 | TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3) | 1.05 s | 0.0245 s | 42.9× |

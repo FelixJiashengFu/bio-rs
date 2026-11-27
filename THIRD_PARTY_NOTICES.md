@@ -13,8 +13,9 @@ licence of the code it ports; the original copyright notices are reproduced here
 | `bio_rs.pyvcf` (`python/src/pyvcf.rs`) | PyVCF3 1.0.4 (`Reader._parse_samples`, `_map`, `_Call.__init__`) | © 2011–2012 Population Genetics Technologies Ltd; © 2011 John Dougherty | BSD-3-Clause AND MIT |
 | `br-eon`, `bio_rs.eon` | EoN 2.0 (`Gillespie_SIR`, `Gillespie_SIS`, `_ListDict_`) | © 2016 Joel C Miller | MIT |
 | `br-pyvolve`, `bio_rs.pyvolve` | Pyvolve 1.1.0 (`Evolver._evolve_branch`, `_generate_prob_from_unif`) | © 2015 Stephanie J. Spielman | BSD-2-Clause |
+| `br-modlamp`, `bio_rs.modlamp` | modlAMP 4.3.3 (`_one_autocorr`, `_one_crosscorr`, `_one_arc`, `_charge`, `GlobalDescriptor.isoelectric_point`) | © 2016–2025 ETH Zurich, Switzerland; Alex Müller, Gisela Gabernet, Gisbert Schneider | BSD-3-Clause |
 | `br-nprandom` | NumPy random distributions (`random_bounded_uint64`, `random_standard_exponential`, `random_uniform`, ziggurat tables) | © 2005–2017 NumPy Developers; the ziggurat method is derived from Julia, © 2009–2019 Jeff Bezanson, Stefan Karpinski, Viral B. Shah and contributors | BSD-3-Clause AND MIT |
-| `br-core` | CPython `sum()` float compensation (`Python/bltinmodule.c`) | © Python Software Foundation | PSF-2.0 |
+| `br-core` (`py_sum`, `PySum`) | CPython `sum()` int fast path and float compensation (`Python/bltinmodule.c`) | © Python Software Foundation | PSF-2.0 |
 | `br-core` (`numpy_sum`) | NumPy pairwise summation (`pairwise_sum`, `numpy/_core/src/umath/loops_utils.h.src`) | © 2005–2025 NumPy Developers | BSD-3-Clause |
 | `bio-rs-gpl` (`gpl/`, separate package) | propy3 2.0.1 (`PseudoAAC`) | © Dongsheng Cao and contributors; maintained by Martin Thoma | GPL-2.0-only |
 | `bio-rs-gpl3` (`gpl3/`, separate package) | TreeSwift 1.1 (`Tree.distance_matrix`) | © Niema Moshiri | GPL-3.0-or-later (used as GPL-3.0) |
