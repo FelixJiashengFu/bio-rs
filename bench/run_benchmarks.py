@@ -250,6 +250,88 @@ def bench_phenograph(quick):
     return out
 
 
+def synthetic_obo(n_terms, seed=0):
+    """GO-like DAG: 13 levels per namespace, parents from a local window of the level above."""
+    import random
+    rnd = random.Random(seed)
+    out = ["format-version: 1.2", "data-version: releases/2026-01-01", "ontology: go", ""]
+    tid = 0
+    for ns, share in (("biological_process", 0.62), ("molecular_function", 0.24), ("cellular_component", 0.14)):
+        nk = int(n_terms * share)
+        levels = []
+        for w in [0, 0.002, 0.01, 0.03, 0.06, 0.1, 0.14, 0.16, 0.16, 0.13, 0.1, 0.06, 0.038]:
+            sz = 1 if w == 0 else max(1, int(nk * w))
+            levels.append(list(range(tid, tid + sz)))
+            tid += sz
+        for L, ids in enumerate(levels):
+            for pos, i in enumerate(ids):
+                out += ["[Term]", f"id: GO:{i:07d}", f"name: term {i}", f"namespace: {ns}"]
+                if L:
+                    ps = set()
+                    for _ in range(1 if rnd.random() < 0.55 else (2 if rnd.random() < 0.8 else 3)):
+                        cand = levels[L - 1 if L < 2 or rnd.random() < 0.85 else L - 2]
+                        c = int(pos / len(ids) * len(cand)) + rnd.randint(-3, 3)
+                        ps.add(cand[min(len(cand) - 1, max(0, c))])
+                    out += [f"is_a: GO:{p:07d} ! term {p}" for p in sorted(ps)]
+                out.append("")
+    return "\n".join(out) + "\n"
+
+
+def bench_goatools(quick):
+    try:
+        from goatools.go_enrichment import GOEnrichmentStudy
+        from goatools.obo_parser import GODag
+    except ImportError:
+        return []
+    import contextlib
+    import itertools
+    import os
+    import random
+    import tempfile
+
+    from bio_rs import goatools as bg
+    n_terms, n_genes = (12000, 6000) if quick else (45000, 20000)
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "go.obo")
+        with open(path, "w") as f:
+            f.write(synthetic_obo(n_terms))
+        with contextlib.redirect_stdout(io.StringIO()):
+            dag = GODag(path)
+    rnd = random.Random(0)
+    terms = sorted(t for t, rec in dag.items() if rec.depth >= 5)
+    cum = list(itertools.accumulate(rnd.paretovariate(1.2) for _ in terms))
+    genes = [f"G{i:05d}" for i in range(n_genes)]
+    assoc = {g: set(rnd.choices(terms, cum_weights=cum, k=1 + int(rnd.expovariate(1 / 6)))) for g in genes}
+    with contextlib.redirect_stdout(io.StringIO()):
+        g = GOEnrichmentStudy(genes, assoc, dag, methods=["fdr_bh"], log=None)
+        g_up = GOEnrichmentStudy(genes, {k: set(v) for k, v in assoc.items()}, dag, methods=["fdr_bh"],
+                                 log=None, alternative="greater")
+    hot = rnd.sample(terms, 5)
+    pool = [x for x in genes if assoc[x] & set(hot)]
+    out = []
+    for size in (400, 2000):
+        study = set(rnd.sample(pool, min(len(pool), size // 3)))
+        study |= set(rnd.sample(genes, size - len(study)))
+
+        def run(obj, patched, study=study):
+            def f():
+                (bg.install if patched else bg.uninstall)()
+                try:
+                    return obj.run_study(study, log=None)
+                finally:
+                    bg.uninstall()
+            return f
+        out.append((f"GOATOOLS run_study, {n_genes} genes, {len(dag)} GO IDs, {size}-gene study (two-sided)",
+                    run(g, False), run(g, True)))
+        if size == 400:
+            out.append((f"GOATOOLS run_study, {size}-gene study, alternative='greater'",
+                        run(g_up, False), run(g_up, True)))
+    out.append((f"GOATOOLS get_terms (population), {n_genes} genes",
+                lambda: bg._UP_GET_TERMS("population", genes, assoc, dag, None),
+                lambda: bg.get_terms("population", genes, assoc, dag, None)))
+    return out
+
+
 def bench_eon(quick):
     import EoN
     import networkx as nx
@@ -368,7 +450,7 @@ def main():
     args = ap.parse_args()
     rounds = 1 if args.quick else 3
     rows = []
-    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_eon, bench_propy, bench_gpl3):
+    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_goatools, bench_eon, bench_propy, bench_gpl3):
         for name, up, fast in mk(args.quick):
             tu, tf = [], []
             for _ in range(rounds):

@@ -26,9 +26,10 @@ pip install -e gpl3              # optional GPL-3.0 adapters (baltic, peptides, 
 Each module patches its upstream library in place, or offers new faster functions:
 
 ```python
-from bio_rs import dendropy, eon, modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, vcfpy
+from bio_rs import dendropy, eon, goatools, modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, vcfpy
 dendropy.install()      # DendroPy SES-MPD/MNTD null models run in Rust
 eon.install()           # EoN.Gillespie_SIR / Gillespie_SIS run in Rust
+goatools.install()      # GOATOOLS classic enrichment: Fisher tests planned in Rust, get_terms in Rust
 modlamp.install()       # modlAMP auto/cross-correlation, arc and pI descriptors in Rust
 newick.install()        # newick.loads / load / read parse in Rust
 obonet.install()        # obonet.read_obo parses tag lines in Rust
@@ -74,6 +75,10 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 | | `GlobalDescriptor.isoelectric_point()`, 3,000 peptides | 0.31 s | 0.0027 s | 112× |
 | PhenoGraph 1.5.7 | Jaccard graph, 20,000 cells, k=30, default (multiprocessing) | 1.28 s | 0.14 s | 8.9× |
 | | Jaccard graph, `n_jobs=1` | 4.33 s | 0.10 s | 42× |
+| GOATOOLS 1.6.9 | `run_study`, 20,000 genes, 44,550 GO IDs, 400-gene study, two-sided Fisher | 5.68 s | 1.85 s | 3.1× |
+| | `run_study`, 2,000-gene study | 8.62 s | 2.08 s | 4.1× |
+| | `run_study`, 400-gene study, `alternative="greater"` | 1.75 s | 1.20 s | 1.5× |
+| | `get_terms`, 20,000-gene population (run when a study object is created) | 1.69 s | 0.86 s | 2.0× |
 | EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
 | | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
 | propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
@@ -186,6 +191,29 @@ Notes · 说明
   `multiprocessing.Pool`，每个任务都要复制整个近邻矩阵。Rust 在排序后的行上数共同近邻、做同样的除法，
   返回的数组、列表和 `lil_matrix` 往返都与上游相同，所以图、聚类和模块度完全一致。Leiden（C++）不变，
   因此 2 万细胞的完整 `phenograph.cluster` 默认从 6.5 秒降到 4.8 秒，`n_jobs=1` 时从 11.7 秒降到 5.3 秒。
+- **GOATOOLS**: `run_study` scores every GO term with `scipy.stats.fisher_exact`. In SciPy's
+  two-sided test most of the time goes to Boost's hypergeometric pmf at the mode, at one end of the
+  support and at every probe of a binary search, and each of those values is only compared with
+  `pmf(a) · (1 + 1e-14)`. The Rust kernel decides the comparisons from the exact term ratios
+  `pmf(k+1)/pmf(k)`, summed as logarithms with a running bound on their rounding error, and trusts
+  one only when it is clear by 1e-7 plus twice that bound (Boost and the ratios agree to about
+  1e-10). It returns which branch SciPy takes and where its search lands; the values the p-value is
+  made of (`pmf(a)` and one or two `cdf`/`sf` tails) are then computed by SciPy's own `hypergeom`
+  on whole arrays, which gives the bits of SciPy's scalar calls. Near ties and tables with
+  `pmf(a) < 1e-290` go to `fisher_exact` itself. The fast path checks that the run uses GOATOOLS'
+  own `FisherScipyStats` and that SciPy's code matches the releases it was verified on (1.11 to
+  1.18, by source fingerprint; tests pass on 1.14, 1.16 and 1.18), and self-tests once.
+  `get_terms` builds the same sets in the same order, but looks each GO ID up once. The `elim`
+  algorithm, other p-value functions and odd inputs run GOATOOLS' code.
+  GOATOOLS：`run_study` 对每个 GO 词条调用 `scipy.stats.fisher_exact`。SciPy 双侧检验的大部分时间花在
+  Boost 超几何 pmf 上：众数处、支撑集一端、二分查找的每一步各算一次，而这些值只用来和
+  `pmf(a) · (1 + 1e-14)` 比大小。Rust 内核用精确的相邻项比值 `pmf(k+1)/pmf(k)` 取对数累加，并随时
+  跟踪舍入误差上界，只有当差距超过 1e-7 加两倍误差界时才采信比较结果（Boost 与比值法相差约 1e-10）。
+  它给出 SciPy 会走哪个分支、二分落在哪里；真正构成 p 值的 `pmf(a)` 和一两个 `cdf`/`sf` 尾部仍由
+  SciPy 自己的 `hypergeom` 以整个数组计算，与逐个标量调用的结果逐位相同。接近相等的情形和
+  `pmf(a) < 1e-290` 的表交还 `fisher_exact`。快速路径会确认使用的是 GOATOOLS 自带的 `FisherScipyStats`，
+  且 SciPy 源码与验证过的版本（1.11–1.18，按源码指纹；在 1.14、1.16、1.18 上跑过测试）一致，并在首次使用时自检。
+  `get_terms` 以同样顺序构建同样的集合，只是每个 GO ID 只查一次。`elim` 算法、其他 p 值函数和非常规输入仍走 GOATOOLS。
 - **EoN** (Epidemics on Networks): `Gillespie_SIR` and `Gillespie_SIS` pick the next event
   with `rng.choice(list)`, which converts the whole list of infected nodes or
   infected→susceptible links to an array on every event, so runs are quadratic. The Rust loop
@@ -279,7 +307,7 @@ SciPy 的 L-BFGS-B、LAPACK 和特殊函数上，无法逐位复现，交给它�
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph EoN propy3 baltic peptides toytree treeswift
+pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph goatools EoN propy3 baltic peptides toytree treeswift
 python -m pytest tests
 ```
 

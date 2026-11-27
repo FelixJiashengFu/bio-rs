@@ -15,6 +15,8 @@ licence of the code it ports; the original copyright notices are reproduced here
 | `br-pyvolve`, `bio_rs.pyvolve` | Pyvolve 1.1.0 (`Evolver._evolve_branch`, `_generate_prob_from_unif`) | © 2015 Stephanie J. Spielman | BSD-2-Clause |
 | `br-modlamp`, `bio_rs.modlamp` | modlAMP 4.3.3 (`_one_autocorr`, `_one_crosscorr`, `_one_arc`, `_charge`, `GlobalDescriptor.isoelectric_point`) | © 2016–2025 ETH Zurich, Switzerland; Alex Müller, Gisela Gabernet, Gisbert Schneider | BSD-3-Clause |
 | `br-phenograph`, `bio_rs.phenograph` | PhenoGraph 1.5.7 (`jaccard_kernel`, `calc_jaccard`, `parallel_jaccard_kernel`) | © 2015 Jacob Levine, Columbia University | MIT |
+| `br-fisher`, `bio_rs.goatools` (`fisher_pvalues`) | SciPy 1.18 (`fisher_exact` two-sided 2×2 branch, `_binary_search_for_binom_tst`) | © 2001–2002 Enthought, Inc., 2003 SciPy Developers | BSD-3-Clause |
+| `bio_rs.goatools` (`python/src/goatools.rs`) | goatools 1.6.9 (`get_terms`, `ClassicAlgorithm.run`, `FisherScipyStats.calc_pvalue`) | © 2010–present H Tang et al. | BSD-2-Clause |
 | `br-nprandom` | NumPy random distributions (`random_bounded_uint64`, `random_standard_exponential`, `random_uniform`, ziggurat tables) | © 2005–2017 NumPy Developers; the ziggurat method is derived from Julia, © 2009–2019 Jeff Bezanson, Stefan Karpinski, Viral B. Shah and contributors | BSD-3-Clause AND MIT |
 | `br-core` (`py_sum`, `PySum`) | CPython `sum()` int fast path and float compensation (`Python/bltinmodule.c`) | © Python Software Foundation | PSF-2.0 |
 | `br-core` (`numpy_sum`) | NumPy pairwise summation (`pairwise_sum`, `numpy/_core/src/umath/loops_utils.h.src`) | © 2005–2025 NumPy Developers | BSD-3-Clause |

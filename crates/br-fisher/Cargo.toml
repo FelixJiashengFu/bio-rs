@@ -1,0 +1,11 @@
+[package]
+name = "br-fisher"
+description = "Branch plan of SciPy's two-sided 2x2 Fisher exact test, decided without evaluating the hypergeometric pmf"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-3-Clause"
+publish = false
+
+[dependencies]
+rayon.workspace = true

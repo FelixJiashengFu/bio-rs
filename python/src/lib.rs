@@ -14,6 +14,8 @@ mod pyvcf;
 mod pyvolve;
 mod modlamp;
 mod phenograph;
+mod fisher;
+mod goatools;
 mod par;
 
 #[pymodule]
@@ -32,5 +34,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     pyvolve::register(m)?;
     modlamp::register(m)?;
     phenograph::register(m)?;
+    fisher::register(m)?;
+    goatools::register(m)?;
     Ok(())
 }

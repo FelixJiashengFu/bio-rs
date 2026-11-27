@@ -2,7 +2,7 @@
 
 `python bench/run_benchmarks.py`, Python 3.13.18, NumPy 2.5.5, Linux x86-64 cloud VM (4 vCPU), release build, 2026-11-27.
 Best of 3 interleaved rounds. Every bio-rs result was checked equal to upstream by the tests in `tests/`.
-The EoN, PyVCF3, Pyvolve, modlAMP, PhenoGraph, peptides and baltic rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` / `bench_modlamp` / `bench_phenograph` / `bench_gpl3` alone on the same machine (PhenoGraph in a separate venv with scikit-learn 1.9, igraph 1.0, leidenalg 0.12). modlAMP's own correlation and arc methods use joblib on all 4 cores; its worker pool is started before timing.
+The EoN, PyVCF3, Pyvolve, modlAMP, PhenoGraph, GOATOOLS, peptides and baltic rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` / `bench_modlamp` / `bench_phenograph` / `bench_goatools` / `bench_gpl3` alone on the same machine (PhenoGraph and GOATOOLS in a separate venv with scikit-learn 1.9, igraph 1.0, leidenalg 0.12, goatools 1.6.9, SciPy 1.18.1; GOATOOLS on a synthetic GO-like DAG, since the real ontology could not be downloaded here). modlAMP's own correlation and arc methods use joblib on all 4 cores; its worker pool is started before timing.
 
 ```
 pyliftover convert_coordinate ×200000: upstream 1.1708 s, bio-rs 0.5413 s, 2.2x
@@ -24,6 +24,10 @@ modlAMP calculate_arc(), peparc, 3000 peptides of 10-50 aa: upstream 0.7003 s, b
 modlAMP isoelectric_point(), 3000 peptides of 10-50 aa: upstream 0.3064 s, bio-rs 0.0027 s, 111.8x
 PhenoGraph jaccard_kernel (n_jobs=1), 20000 cells, k=30: upstream 4.3300 s, bio-rs 0.1039 s, 41.7x
 PhenoGraph parallel_jaccard_kernel (default n_jobs=-1, multiprocessing), 20000 cells, k=30: upstream 1.2824 s, bio-rs 0.1442 s, 8.9x
+GOATOOLS run_study, 20000 genes, 44550 GO IDs, 400-gene study (two-sided): upstream 5.6778 s, bio-rs 1.8520 s, 3.1x
+GOATOOLS run_study, 400-gene study, alternative='greater': upstream 1.7504 s, bio-rs 1.2039 s, 1.5x
+GOATOOLS run_study, 20000 genes, 44550 GO IDs, 2000-gene study (two-sided): upstream 8.6236 s, bio-rs 2.0808 s, 4.1x
+GOATOOLS get_terms (population), 20000 genes: upstream 1.6867 s, bio-rs 0.8615 s, 2.0x
 propy3 GetALL, 500 residues (bio-rs-gpl): upstream 3.0162 s, bio-rs 0.0598 s, 50.4x
 TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3): upstream 1.1217 s, bio-rs 0.4913 s, 2.3x
 TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3): upstream 1.0520 s, bio-rs 0.0245 s, 42.9x
@@ -56,6 +60,10 @@ EoN Gillespie_SIS, 2000 nodes, tmax=5: upstream 1.8544 s, bio-rs 0.0039 s, 470.4
 | modlAMP isoelectric_point(), 3000 peptides of 10-50 aa | 0.306 s | 0.0027 s | 111.8× |
 | PhenoGraph jaccard_kernel (n_jobs=1), 20000 cells, k=30 | 4.33 s | 0.104 s | 41.7× |
 | PhenoGraph parallel_jaccard_kernel (default n_jobs=-1, multiprocessing), 20000 cells, k=30 | 1.28 s | 0.144 s | 8.9× |
+| GOATOOLS run_study, 20000 genes, 44550 GO IDs, 400-gene study (two-sided) | 5.68 s | 1.85 s | 3.1× |
+| GOATOOLS run_study, 400-gene study, alternative='greater' | 1.75 s | 1.2 s | 1.5× |
+| GOATOOLS run_study, 20000 genes, 44550 GO IDs, 2000-gene study (two-sided) | 8.62 s | 2.08 s | 4.1× |
+| GOATOOLS get_terms (population), 20000 genes | 1.69 s | 0.862 s | 2.0× |
 | propy3 GetALL, 500 residues (bio-rs-gpl) | 3.02 s | 0.0598 s | 50.4× |
 | TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3) | 1.12 s | 0.491 s | 2.3× |
 | TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3) | 1.05 s | 0.0245 s | 42.9× |
