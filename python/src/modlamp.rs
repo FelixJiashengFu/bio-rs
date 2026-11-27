@@ -103,15 +103,18 @@ fn correlate<'py>(py: Python<'py>, scale: &Bound<'py, PyDict>, seqs: &Bound<'py,
     if width > 0 {
         // Sequences are independent; each output value is computed by one thread in
         // upstream's order, so the result does not depend on the thread count.
-        py.detach(|| {
-            flat.par_chunks_mut(width).zip(coded.par_iter()).for_each(|(out, code)| {
-                if cross {
-                    br_modlamp::crosscorr(code, &table, w, compensated, out);
-                } else {
-                    br_modlamp::autocorr(code, &table, w, compensated, out);
-                }
-            })
-        });
+        let one = |(out, code): (&mut [f64], &Vec<u32>)| {
+            if cross {
+                br_modlamp::crosscorr(code, &table, w, compensated, out);
+            } else {
+                br_modlamp::autocorr(code, &table, w, compensated, out);
+            }
+        };
+        if crate::par::parallel_ok() {
+            py.detach(|| flat.par_chunks_mut(width).zip(coded.par_iter()).for_each(one));
+        } else {
+            flat.chunks_mut(width).zip(coded.iter()).for_each(one);
+        }
     }
     let arr = PyArray2::<f64>::zeros(py, [n, width], false);
     arr.readwrite().as_slice_mut()?.copy_from_slice(&flat);
@@ -179,15 +182,15 @@ fn arc<'py>(py: Python<'py>, scale: &Bound<'py, PyDict>, seqs: &Bound<'py, PyLis
         translated.push(t);
     }
     let Some(d) = dim else { return Ok(None) };
-    let per_seq: Option<Vec<(Vec<i64>, usize)>> = py.detach(|| {
-        translated
-            .par_iter()
-            .map(|t| {
-                let mut out = Vec::new();
-                br_modlamp::arcs(t, d, &mut out).map(|w| (out, w))
-            })
-            .collect()
-    });
+    let one = |t: &Vec<f64>| {
+        let mut out = Vec::new();
+        br_modlamp::arcs(t, d, &mut out).map(|w| (out, w))
+    };
+    let per_seq: Option<Vec<(Vec<i64>, usize)>> = if crate::par::parallel_ok() {
+        py.detach(|| translated.par_iter().map(one).collect())
+    } else {
+        translated.iter().map(one).collect()
+    };
     let Some(per_seq) = per_seq else { return Ok(None) };
     let arcs: Vec<i64> = per_seq.iter().flat_map(|(a, _)| a.iter().copied()).collect();
     let windows: Vec<usize> = per_seq.iter().map(|&(_, w)| w).collect();
@@ -251,9 +254,12 @@ fn isoelectric_point<'py>(py: Python<'py>, seqs: &Bound<'py, PyList>, amide: boo
         // `float(seq.count(a)) / 1.0`
         counts.push(n.map(|x| x as f64));
     }
-    let res: Option<Vec<f64>> = py.detach(|| {
-        counts.par_iter().map(|n| br_modlamp::isoelectric_point(n, amide, half)).collect()
-    });
+    let one = |n: &br_modlamp::ChargeCounts| br_modlamp::isoelectric_point(n, amide, half);
+    let res: Option<Vec<f64>> = if crate::par::parallel_ok() {
+        py.detach(|| counts.par_iter().map(one).collect())
+    } else {
+        counts.iter().map(one).collect()
+    };
     let Some(res) = res else { return Ok(None) };
     let arr = PyArray2::<f64>::zeros(py, [res.len(), 1], false);
     arr.readwrite().as_slice_mut()?.copy_from_slice(&res);

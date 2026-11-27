@@ -25,3 +25,4 @@ br-eon = { path = "../crates/br-eon" }
 br-nprandom = { path = "../crates/br-nprandom" }
 br-pyvolve = { path = "../crates/br-pyvolve" }
 br-modlamp = { path = "../crates/br-modlamp" }
+br-phenograph = { path = "../crates/br-phenograph" }

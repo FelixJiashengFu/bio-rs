@@ -28,6 +28,7 @@ dependencies = [
  "br-newick",
  "br-nprandom",
  "br-obonet",
+ "br-phenograph",
  "br-pyliftover",
  "br-pyvolve",
  "br-trees",
@@ -94,6 +95,13 @@ version = "0.1.0"
 dependencies = [
  "br-core",
  "fancy-regex",
+]
+
+[[package]]
+name = "br-phenograph"
+version = "0.1.0"
+dependencies = [
+ "rayon",
 ]
 
 [[package]]

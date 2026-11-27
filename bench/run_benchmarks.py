@@ -226,6 +226,30 @@ def bench_modlamp(quick):
     return out
 
 
+def bench_phenograph(quick):
+    try:
+        import importlib
+
+        core = importlib.import_module("phenograph.core")
+    except ImportError:
+        return []
+    import contextlib
+
+    from bio_rs import phenograph as bp
+    rng = np.random.default_rng(0)
+    n = 4000 if quick else 20000
+    data = rng.normal(0, 5, (10, 30))[rng.integers(0, 10, n)] + rng.normal(0, 1, (n, 30))
+    with contextlib.redirect_stdout(io.StringIO()):
+        idx = core.find_neighbors(data, k=30, n_jobs=1)[1]
+    out = []
+    for name in ("jaccard_kernel", "parallel_jaccard_kernel"):
+        up, fast = bp._UP[name], getattr(bp, name)
+        label = "n_jobs=1" if name == "jaccard_kernel" else "default n_jobs=-1, multiprocessing"
+        out.append((f"PhenoGraph {name} ({label}), {n} cells, k=30",
+                    lambda up=up: up(idx), lambda fast=fast: fast(idx)))
+    return out
+
+
 def bench_eon(quick):
     import EoN
     import networkx as nx
@@ -344,7 +368,7 @@ def main():
     args = ap.parse_args()
     rounds = 1 if args.quick else 3
     rows = []
-    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_eon, bench_propy, bench_gpl3):
+    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_eon, bench_propy, bench_gpl3):
         for name, up, fast in mk(args.quick):
             tu, tf = [], []
             for _ in range(rounds):

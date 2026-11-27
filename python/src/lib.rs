@@ -13,6 +13,8 @@ mod nprng;
 mod pyvcf;
 mod pyvolve;
 mod modlamp;
+mod phenograph;
+mod par;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -29,5 +31,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     pyvcf::register(m)?;
     pyvolve::register(m)?;
     modlamp::register(m)?;
+    phenograph::register(m)?;
     Ok(())
 }

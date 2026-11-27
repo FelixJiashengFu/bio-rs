@@ -26,12 +26,13 @@ pip install -e gpl3              # optional GPL-3.0 adapters (baltic, peptides, 
 Each module patches its upstream library in place, or offers new faster functions:
 
 ```python
-from bio_rs import dendropy, eon, modlamp, newick, obonet, pyliftover, pyvcf, pyvolve, vcfpy
+from bio_rs import dendropy, eon, modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, vcfpy
 dendropy.install()      # DendroPy SES-MPD/MNTD null models run in Rust
 eon.install()           # EoN.Gillespie_SIR / Gillespie_SIS run in Rust
 modlamp.install()       # modlAMP auto/cross-correlation, arc and pI descriptors in Rust
 newick.install()        # newick.loads / load / read parse in Rust
 obonet.install()        # obonet.read_obo parses tag lines in Rust
+phenograph.install()    # PhenoGraph builds its Jaccard kNN graph in Rust
 pyliftover.install()    # pyliftover.LiftOver.convert_coordinate uses a Rust index
 pyvcf.install()         # PyVCF3 (import vcf) parses the sample columns in Rust
 pyvolve.install()       # pyvolve.Evolver evolves sites along each branch in Rust
@@ -71,6 +72,8 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 | | `calculate_autocorr(7)`, 3,000 peptides, z5 scale | 0.15 s | 0.0069 s | 22× |
 | | `calculate_arc()`, 3,000 peptides, peparc scale | 0.70 s | 0.014 s | 49× |
 | | `GlobalDescriptor.isoelectric_point()`, 3,000 peptides | 0.31 s | 0.0027 s | 112× |
+| PhenoGraph 1.5.7 | Jaccard graph, 20,000 cells, k=30, default (multiprocessing) | 1.28 s | 0.14 s | 8.9× |
+| | Jaccard graph, `n_jobs=1` | 4.33 s | 0.10 s | 42× |
 | EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
 | | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
 | propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
@@ -160,7 +163,10 @@ Notes · 说明
   `charge >= 0.0005`). Both the correlation and pI paths run a self-test against modlAMP on
   first use, and anything upstream would reject (window longer than a peptide, unknown residue,
   unusual scale values) is handed back to modlAMP. Sequences run in parallel; every value is
-  computed by one thread in upstream's order, so results do not depend on the thread count.
+  computed by one thread in upstream's order, so results do not depend on the thread count. The
+  thread pool is only used by the process that started it, so code forked by `multiprocessing`
+  (the Linux default) runs the same kernels on one thread instead of waiting for threads that
+  were not copied.
   modlAMP：自相关/互相关描述符逐条经 joblib 调用纯 Python 循环，标度值相乘后用内置 `sum()` 相加。
   modlAMP 的标度大多是 `int` 和 `float` 混合，`sum()` 会先精确累加整数乘积，遇到第一个浮点乘积后才
   转为浮点（Python ≥ 3.12 对浮点项做 Neumaier 补偿，但之后的整数项不补偿）。Rust 内核严格复现这套算术，
@@ -168,7 +174,18 @@ Notes · 说明
   标量索引遍历螺旋轮的 18 个位置，Rust 走同样的分支。`isoelectric_point` 每一步二分都重新数一遍残基，
   Rust 只数一次、重复同样的二分；二分只看 `round(charge, 3)` 的符号（`charge >= 0.0005` 时恰为正）。
   相关和 pI 两条路径首次使用时都会与 modlAMP 自检；上游会报错的输入（窗口比肽段长、未知残基、特殊标度值）
-  交还 modlAMP。多条序列并行计算，但每个值由一个线程按上游顺序算出，结果与线程数无关。
+  交还 modlAMP。多条序列并行计算，但每个值由一个线程按上游顺序算出，结果与线程数无关。线程池只在创建它的进程里使用；`multiprocessing` fork 出的子进程改为单线程计算，不会因线程未被复制而卡住。
+- **PhenoGraph**: every kNN edge `i → j` is weighted by `len(set(idx[i]) & set(idx[j]))`, a
+  Python generator per edge (`n_jobs=1`) or a `multiprocessing.Pool` that ships the whole
+  neighbour matrix with its tasks (the default). Rust counts the shared neighbours on sorted rows
+  and does the same divisions, and the patched kernels return the same arrays, list and
+  `lil_matrix` round trip, so graphs, communities and modularity are identical. Leiden itself
+  (C++) is untouched, so a whole `phenograph.cluster` run on 20,000 cells goes from 6.5 s to 4.8 s
+  by default and from 11.7 s to 5.3 s with `n_jobs=1`.
+  PhenoGraph：每条 kNN 边都要算 `len(set(idx[i]) & set(idx[j]))`，单进程时是逐边的 Python 生成器，默认则用
+  `multiprocessing.Pool`，每个任务都要复制整个近邻矩阵。Rust 在排序后的行上数共同近邻、做同样的除法，
+  返回的数组、列表和 `lil_matrix` 往返都与上游相同，所以图、聚类和模块度完全一致。Leiden（C++）不变，
+  因此 2 万细胞的完整 `phenograph.cluster` 默认从 6.5 秒降到 4.8 秒，`n_jobs=1` 时从 11.7 秒降到 5.3 秒。
 - **EoN** (Epidemics on Networks): `Gillespie_SIR` and `Gillespie_SIS` pick the next event
   with `rng.choice(list)`, which converts the whole list of infected nodes or
   infected→susceptible links to an array on every event, so runs are quadratic. The Rust loop
@@ -232,11 +249,18 @@ ETE 4 already does its tree work in Cython (a 20,000-tip Newick parses in 0.08 s
 longer imports on Python 3.13. CAI 1.0.3 no longer installs with current setuptools; it spends
 about 0.3 ms per gene, three quarters of it in the `scipy.stats.mstats.gmean` wrapper, and an
 exact replacement would have to reproduce NumPy's SIMD `log`/`exp`.
+From batch 3 (single-cell and statistics), Scrublet and BBKNN spend their time in annoy's C++
+neighbour search, Palantir 1.4 is already vectorised (5,000 cells in 1.2 s), CellTypist in
+scikit-learn, numba and scanpy, and gffpandas in pandas (200,000 GFF lines in 0.2 s). PyDESeq2
+spends about 6 ms per gene in SciPy's L-BFGS-B, LAPACK and special functions; matching those bit
+for bit is not realistic, so it is left to its own `n_cpus` parallelism.
 一些 A 级库实测后决定不做：pyfaidx、screed、PhyKIT 已经够快；gfapy 的时间主要花在靠动态 `__getattribute__` 取字段
 的行对象上，Rust 解析也绕不开创建这些对象。modlAMP 其余描述符 3000 条肽段都在 0.1 秒左右或更少，`calculate_profile`
 的时间花在每条肽段一次的 `scipy.stats.linregress` 上。ETE 4 的树操作已是 Cython（2 万叶 Newick 解析 0.08 秒），
 ETE 3 在 Python 3.13 上已无法导入；CAI 1.0.3 用新版 setuptools 装不上，每个基因约 0.3 ms，大部分是 scipy `gmean`
-包装层开销，逐位一致的替换需要复现 NumPy 的 SIMD `log`/`exp`，因此都不做。
+包装层开销，逐位一致的替换需要复现 NumPy 的 SIMD `log`/`exp`，因此都不做。第 3 批中，Scrublet 和 BBKNN 的时间在 annoy（C++）近邻搜索，
+Palantir 1.4 已向量化，CellTypist 在 scikit-learn/numba/scanpy，gffpandas 在 pandas；PyDESeq2 每个基因约 6 ms 花在
+SciPy 的 L-BFGS-B、LAPACK 和特殊函数上，无法逐位复现，交给它自己的 `n_cpus` 并行。
 
 334 个库中：16 个已含 Rust，71 个核心已编译，92 个是时间花在外部程序或已编译依赖上的流程/框架，
 40 个是深度学习/GPU，71 个是网络接口、工作流、可视化或薄封装，重写它们不会更快。44 个 A 级库分批实测、
@@ -255,7 +279,7 @@ ETE 3 在 Python 3.13 上已无法导入；CAI 1.0.3 用新版 setuptools 装不
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp EoN propy3 baltic peptides toytree treeswift
+pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph EoN propy3 baltic peptides toytree treeswift
 python -m pytest tests
 ```
 
