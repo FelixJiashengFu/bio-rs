@@ -1,12 +1,14 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "bio-rs-gpl"
 version = "0.1.0"
 description = "GPL-licensed bio-rs adapters (propy3) on top of the bio-rs Rust kernels"
+readme = "README.md"
 license = "GPL-2.0-only"
+license-files = ["LICENSE"]
 authors = [{ name = "Fe (@FelixJiashengFu)" }]
 requires-python = ">=3.10"
 dependencies = ["bio-rs", "numpy>=1.24"]

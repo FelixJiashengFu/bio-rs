@@ -1,2 +1,0 @@
-bio-rs
-numpy>=1.24
