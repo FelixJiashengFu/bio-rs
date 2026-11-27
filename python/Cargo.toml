@@ -28,3 +28,4 @@ br-modlamp = { path = "../crates/br-modlamp" }
 br-phenograph = { path = "../crates/br-phenograph" }
 br-fisher = { path = "../crates/br-fisher" }
 br-dnachisel = { path = "../crates/br-dnachisel" }
+br-ihm = { path = "../crates/br-ihm" }

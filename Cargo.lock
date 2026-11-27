@@ -26,6 +26,7 @@ dependencies = [
  "br-dnachisel",
  "br-eon",
  "br-fisher",
+ "br-ihm",
  "br-modlamp",
  "br-newick",
  "br-nprandom",
@@ -83,6 +84,10 @@ version = "0.1.0"
 dependencies = [
  "rayon",
 ]
+
+[[package]]
+name = "br-ihm"
+version = "0.1.0"
 
 [[package]]
 name = "br-modlamp"

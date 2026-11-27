@@ -1,0 +1,10 @@
+[package]
+name = "br-ihm"
+description = "python-ihm's mmCIF loop-row text: value formatting and 80-column wrapping"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "MIT"
+publish = false
+
+[dependencies]

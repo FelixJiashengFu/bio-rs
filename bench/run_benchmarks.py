@@ -622,13 +622,100 @@ def bench_laptrack(quick):
     return [(name, with_install(False, fn), with_install(True, fn)) for name, fn in rows]
 
 
+def bench_atomium(quick):
+    try:
+        import atomium
+    except ImportError:
+        return []
+    from bio_rs import atomium as ba
+
+    rng = random.Random(0)
+    out = []
+    for n_atoms in ((1000, 2000) if quick else (4152, 8303)):
+        side = (n_atoms / 0.1) ** (1 / 3)  # about the density of a protein: 0.1 atoms per cubic angstrom
+        lines = []
+        for k in range(n_atoms):
+            lines.append("ATOM  %5d %-4s %3s %s%4d    %8.3f%8.3f%8.3f  1.00  0.00          %2s" % (
+                k + 1, "CA", "ALA", "A", k + 1, rng.uniform(0, side), rng.uniform(0, side), rng.uniform(0, side), "C"))
+        lines.append("TER")
+        model = atomium.utilities.parse_string("\n".join(lines) + "\nEND\n", "bench.pdb").model
+        atoms = sorted(model.atoms(), key=lambda a: a.id)
+        probes = atoms[:: len(atoms) // 5][:5]
+        ba.uninstall()
+        ba.enabled()  # the self-test runs once, on first use; keep it out of the timings
+
+        def query(install, probes=probes):
+            def run():
+                ba.install() if install else ba.uninstall()
+                try:
+                    for atom in probes:
+                        atom.nearby_atoms(8)
+                finally:
+                    ba.uninstall()
+            return run
+
+        out.append((f"atomium Atom.nearby_atoms(8), {n_atoms:,} atoms (mean of 5 atoms; upstream builds an N x N matrix per call)",
+                    query(False), query(True)))
+    return out
+
+
+def bench_ihm(quick):
+    try:
+        import ihm
+        import ihm.dumper
+        import ihm.model
+        import ihm.representation
+    except ImportError:
+        return []
+    from bio_rs import ihm as bi
+
+    n_atoms = 4000 if quick else 40000
+    per_chain = 400
+    entity = ihm.Entity("ACDEFGHIKLMNPQRSTVWY" * 25, description="protein")
+    asyms = [ihm.AsymUnit(entity, details=f"chain {i}") for i in range(n_atoms // (per_chain * 8) + 1)]
+    system = ihm.System(title="synthetic")
+    system.entities.append(entity)
+    system.asym_units.extend(asyms)
+    assembly = ihm.Assembly(asyms, name="assembly")
+    rep = ihm.representation.Representation([ihm.representation.AtomicSegment(a, rigid=True) for a in asyms])
+
+    class Model(ihm.model.Model):
+        def get_atoms(self):
+            rng = random.Random(5)
+            n = 0
+            for a in asyms:
+                for r in range(1, 501):
+                    for name in ("N", "CA", "C", "O", "CB", "CG", "CD", "NE"):
+                        if n == n_atoms:
+                            return
+                        n += 1
+                        yield ihm.model.Atom(asym_unit=a, seq_id=r, atom_id=name, type_symbol=name[0], x=rng.uniform(-50, 50),
+                                             y=rng.uniform(-50, 50), z=rng.uniform(-50, 50), het=False, biso=1.5, occupancy=1.0)
+
+    model = Model(assembly=assembly, protocol=None, representation=rep, name="m1")
+    system.state_groups.append(ihm.model.StateGroup([ihm.model.State([ihm.model.ModelGroup([model])])]))
+    bi.uninstall()
+    bi.enabled()  # the self-test runs once, on first use; keep it out of the timings
+
+    def dump(install):
+        def run():
+            bi.install() if install else bi.uninstall()
+            try:
+                ihm.dumper.write(io.StringIO(), [system])
+            finally:
+                bi.uninstall()
+        return run
+
+    return [(f"python-ihm dumper.write to mmCIF, {n_atoms:,} atoms (the model's own atom generator is in the time)", dump(False), dump(True))]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
     args = ap.parse_args()
     rounds = 1 if args.quick else 3
     rows = []
-    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_goatools, bench_sigprofiler, bench_dnachisel, bench_laptrack, bench_eon, bench_propy, bench_gpl3):
+    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_goatools, bench_sigprofiler, bench_dnachisel, bench_laptrack, bench_atomium, bench_ihm, bench_eon, bench_propy, bench_gpl3):
         for name, up, fast in mk(args.quick):
             tu, tf = [], []
             for _ in range(rounds):
