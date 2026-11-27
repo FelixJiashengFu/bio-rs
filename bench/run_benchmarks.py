@@ -654,7 +654,7 @@ def bench_atomium(quick):
                     ba.uninstall()
             return run
 
-        out.append((f"atomium Atom.nearby_atoms(8), {n_atoms:,} atoms (mean of 5 atoms; upstream builds an N x N matrix per call)",
+        out.append((f"atomium Atom.nearby_atoms(8), {n_atoms:,} atoms (5 calls; upstream builds an N x N matrix per call)",
                     query(False), query(True)))
     return out
 
@@ -670,9 +670,9 @@ def bench_ihm(quick):
     from bio_rs import ihm as bi
 
     n_atoms = 4000 if quick else 40000
-    per_chain = 400
+    per_chain = 500 * 8  # 500 residues of 8 atoms each; every asym unit must get atoms or the dumper refuses the assembly
     entity = ihm.Entity("ACDEFGHIKLMNPQRSTVWY" * 25, description="protein")
-    asyms = [ihm.AsymUnit(entity, details=f"chain {i}") for i in range(n_atoms // (per_chain * 8) + 1)]
+    asyms = [ihm.AsymUnit(entity, details=f"chain {i}") for i in range(-(-n_atoms // per_chain))]
     system = ihm.System(title="synthetic")
     system.entities.append(entity)
     system.asym_units.extend(asyms)

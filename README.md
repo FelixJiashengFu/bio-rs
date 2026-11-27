@@ -26,12 +26,14 @@ pip install -e gpl3              # optional GPL-3.0 adapters (baltic, peptides, 
 Each module patches its upstream library in place, or offers new faster functions:
 
 ```python
-from bio_rs import dendropy, dnachisel, eon, goatools, laptrack, modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, sigprofiler, vcfpy
+from bio_rs import atomium, dendropy, dnachisel, eon, goatools, ihm, laptrack, modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, sigprofiler, vcfpy
 dendropy.install()      # DendroPy SES-MPD/MNTD null models run in Rust
 dnachisel.install()     # DNA Chisel codon-usage matching, hairpin scan and k-mer sets in Rust
 eon.install()           # EoN.Gillespie_SIR / Gillespie_SIS run in Rust
 goatools.install()      # GOATOOLS classic enrichment: Fisher tests planned in Rust, get_terms in Rust
 laptrack.install()      # LapTrack candidate matrices and track tables without pandas row loops
+atomium.install()       # atomium: nearby_atoms and friends in linear time (no N x N distance matrix)
+ihm.install()           # python-ihm: mmCIF loop rows formatted in Rust
 modlamp.install()       # modlAMP auto/cross-correlation, arc and pI descriptors in Rust
 newick.install()        # newick.loads / load / read parse in Rust
 obonet.install()        # obonet.read_obo parses tag lines in Rust
@@ -89,6 +91,9 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 | LapTrack 0.17.1 | `predict_dataframe`, 200 frames × 150 cells (28,513 detections), gap closing | 14.2 s | 1.27 s | 11× |
 | | `predict` (coordinates only), same data | 3.74 s | 0.55 s | 6.8× |
 | | `tree_to_dataframe`, same data | 11.3 s | 0.57 s | 20× |
+| atomium 1.0.11 | `Atom.nearby_atoms(8)` × 5 calls, 4,152 atoms | 0.36 s | 0.036 s | 10× |
+| | `Atom.nearby_atoms(8)` × 5 calls, 8,303 atoms | 1.46 s | 0.078 s | 19× |
+| python-ihm 2.13 | `ihm.dumper.write` to mmCIF, 40,000 atoms | 0.78 s | 0.34 s | 2.3× |
 | EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
 | | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
 | propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
@@ -283,6 +288,41 @@ Notes · 说明
   故意引入的 6 种错误都被测试抓到。替换只在串行路径、普通片段表且坐标 dtype 一致时使用，其余情况，
   以及源码与检查过的 0.17.0/0.17.1 不同的 LapTrack（函数做了指纹校验），都走上游代码。`tree_to_dataframe` 只在 0.17.1 上替换
   （0.17.0 的代码不同）。纯 Python、没有 Rust：剩下的时间在 networkx 建图。
+- **atomium**: `Atom.nearby_atoms`, `nearby_hets`, `nearby_chains` and everything else that asks "what is near this"
+  go through `atoms_in_sphere`, which in atomium 1.0.11 builds `np.tile(location, [N, 1])`, runs `cdist` on two N x 3
+  arrays and keeps row 0 of the N x N result. That is 8 N^2 bytes: 8,303 atoms take 0.3 s per call, and a model of 41,520
+  atoms asks for 12.8 GiB per call (a `MemoryError` unless that much memory is free) (atomium 1.0.10 and earlier compared atom by atom; the optimised
+  distance grid avoids this only if `optimise_distances()` was called). The replacement selects the candidate atoms
+  exactly as upstream does and calls `cdist` with the one query point, so every distance is the same pairwise evaluation
+  as upstream's row 0 (tested bit for bit over sizes, scales, infinities and nans) and the same atoms come back, including
+  atoms exactly at the radius. Odd inputs (no atoms selected, a query point that is not three numbers) and any other
+  atomium version run upstream's code (the function and `Atom.location` are fingerprinted). Pure Python, no Rust; a
+  41,520-atom model now answers in about 0.1 s. Worth reporting upstream: the fix is one line.
+  atomium：`Atom.nearby_atoms`、`nearby_hets`、`nearby_chains` 等所有"附近有什么"的查询都走 `atoms_in_sphere`。
+  1.0.11 里它把查询点复制 N 份，对两个 N×3 数组做 `cdist`，只取 N×N 结果的第 0 行，占 8N² 字节：8,303 个原子每次调用 0.3 秒，
+  41,520 个原子的模型每次调用要 12.8 GiB，除非机器空闲内存足够，否则直接 `MemoryError`（1.0.10 及更早版本是逐原子比较；只有调用过 `optimise_distances()` 才走距离网格）。
+  替换版按上游的方式选出候选原子，再用单个查询点调用 `cdist`，每个距离与上游第 0 行是同一次成对计算（对不同大小、量级、无穷与 NaN
+  逐位验证），返回的原子相同，包括恰好落在半径上的原子。异常输入（没有选中原子、查询点不是三个数）以及其他版本的 atomium
+  都走上游代码（对该函数和 `Atom.location` 做了指纹校验）。纯 Python、没有 Rust；41,520 原子的模型现在约 0.1 秒答完。值得向上游报告：改动只有一行。
+- **python-ihm**: `ihm.dumper.write` sends every row of every table through `_CifLoopWriter.write`, which makes a
+  `_LineWriter` per row and then, per value, calls `_repr` (a chain of `isinstance`/`startswith` tests), counts columns and
+  calls `fh.write`: about two thirds of the time of a 40,000-atom dump. `br-ihm` builds the text of a whole row in Rust: plain strings as
+  they are, other strings through Python's own `repr`, floats as `"%.3f"` (or `"%.3g"` below 1e-3; Rust's correctly rounded
+  conversion gives the same digits, ties included), ints, `YES`/`NO`, `.` for `None`, tokens joined by one space and wrapped before
+  column 80, strings with a newline as `;` text fields. Anything else (numpy numbers, `ihm.unknown`, ...) is converted by the writer's own
+  `_repr`, and a row with a `str` subclass, an invalid string or an exception goes to upstream's code, so it is written, or
+  fails, as before. The output is byte for byte upstream's, checked on random floats from every exponent, random strings,
+  text fields, wrap boundaries, whole dumps with citations, software and models, the variants of python-ihm 2.0-2.10, 2.11-2.12 and 2.13, and
+  python-ihm's own test suite (the same 835 tests pass with and without the patch; the 63 that need data files or a network fail in both). The writer itself is 3.4x faster per row; the whole
+  dump is 2.3x because the dumper's own Python (building the row dicts, checking the model) stays.
+  python-ihm：`ihm.dumper.write` 把每张表的每一行送进 `_CifLoopWriter.write`：每行新建一个 `_LineWriter`，每个值调用 `_repr`
+  （一串 `isinstance`/`startswith` 判断）、计列数、调用 `fh.write`，约占 40,000 原子写出时间的三分之二。`br-ihm` 在 Rust 里一次生成整行文本：
+  普通字符串原样输出，其他字符串用 Python 自己的 `repr`，浮点数按 `"%.3f"`（小于 1e-3 时按 `"%.3g"`；Rust 的正确舍入给出相同的数字，
+  包括恰好对半的情况），整数、`YES`/`NO`、`None` 写成 `.`，记号之间一个空格、超过 80 列前换行，含换行的字符串写成 `;` 文本域。
+  其余类型（numpy 数、`ihm.unknown` 等）由写出器自己的 `_repr` 转换；含 `str` 子类、非法字符串或转换时抛异常的行走上游代码，写出或报错与以前一致。
+  输出与上游逐字节相同，验证了各指数的随机浮点数、随机字符串、文本域、换行边界、含引用/软件/模型的完整写出、python-ihm 2.0–2.10、
+  2.11–2.12、2.13 三种 `_repr` 变体，以及 python-ihm 自带测试套件（打补丁前后同样 835 项通过，需要数据文件或网络的 63 项两边都失败）。写出器本身每行快 3.4 倍；
+  整次写出 2.3 倍，因为 dumper 自己的 Python（构造行字典、检查模型）不变。
 - **EoN** (Epidemics on Networks): `Gillespie_SIR` and `Gillespie_SIS` pick the next event
   with `rng.choice(list)`, which converts the whole list of infected nodes or
   infected→susceptible links to an array on every event, so runs are quadratic. The Rust loop
@@ -369,6 +409,12 @@ detection (0.22 s) and Unitary Events (0.47 s) take milliseconds to under a seco
 per call building pandas result tables around SciPy; MedPy's distance metrics sit in SciPy's distance
 transform (0.46 s on 860,000 voxels) and its graph cut is a compiled extension.
 
+From batch 6 (structure), DockQ's interface analysis is Cython and NumPy (two 4,152-atom chains in 0.07 s plus 0.13 s to load both
+files); pdb_numpy already parses with Cython (41,520 atoms in 0.22 s, a write in 0.5 s of one `str.format` per atom); pdbeccdutils
+spends its 1.75 ms per 47-atom component in RDKit sanitisation and gemmi. PeptideBuilder takes 1.8 ms per residue, and 80% of that is
+Biopython's `Vector.__pow__`, which computes each cross product from three `numpy.linalg.det` calls; a result identical to the last bit would need
+OpenBLAS's LU factorisation and `exp(log(a) + log(b))` reproduced on every CPU, so it was left alone.
+
 一些 A 级库实测后决定不做：pyfaidx、screed、PhyKIT 已经够快；gfapy 的时间主要花在靠动态 `__getattribute__` 取字段
 的行对象上，Rust 解析也绕不开创建这些对象。modlAMP 其余描述符 3000 条肽段都在 0.1 秒左右或更少，`calculate_profile`
 的时间花在每条肽段一次的 `scipy.stats.linregress` 上。ETE 4 的树操作已是 Cython（2 万叶 Newick 解析 0.08 秒），
@@ -387,6 +433,10 @@ saboteurs 的时间在 SciPy 的 L-BFGS-B 和 scikit-learn 上，逻辑分析 60
 Skan 的骨架分析是 numba（3.8 万骨架像素 0.06 秒）；Elephant 的统计、相关、同步度、细胞集群检测（0.22 秒）和
 Unitary Events（0.47 秒）都在毫秒到亚秒级；pingouin 每次调用 2–3 ms，花在围绕 SciPy 构建 pandas 结果表上；
 MedPy 的距离度量在 SciPy 的距离变换里（86 万体素 0.46 秒），图割是已编译的扩展，都不做。
+第 6 批（结构）中：DockQ 的界面分析是 Cython 加 NumPy（两条 4152 原子链 0.07 秒，另有 0.13 秒读两个文件）；
+pdb_numpy 的解析已是 Cython（41,520 原子 0.22 秒），写出 0.5 秒是每个原子一次 `str.format`；pdbeccdutils 每个 47 原子的组分
+1.75 毫秒，花在 RDKit 的 sanitize 和 gemmi 里。PeptideBuilder 每个残基 1.8 毫秒，其中 80% 在 Biopython 的 `Vector.__pow__`：
+它用三次 `numpy.linalg.det` 算一个叉积，要逐位相同就得在每种 CPU 上复现 OpenBLAS 的 LU 分解和 `exp(log(a) + log(b))`，所以不做。
 
 334 个库中：16 个已含 Rust，71 个核心已编译，92 个是时间花在外部程序或已编译依赖上的流程/框架，
 40 个是深度学习/GPU，71 个是网络接口、工作流、可视化或薄封装，重写它们不会更快。44 个 A 级库分批实测、
@@ -405,7 +455,7 @@ MedPy 的距离度量在 SciPy 的距离变换里（86 万体素 0.46 秒），�
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph goatools SigProfilerMatrixGenerator dnachisel laptrack EoN propy3 baltic peptides toytree treeswift
+pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph goatools SigProfilerMatrixGenerator dnachisel laptrack atomium ihm EoN propy3 baltic peptides toytree treeswift
 python -m pytest tests
 ```
 

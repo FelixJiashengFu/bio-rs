@@ -2,7 +2,7 @@
 
 `python bench/run_benchmarks.py`, Python 3.13.18, NumPy 2.5.5, Linux x86-64 cloud VM (4 vCPU), release build, 2026-11-27.
 Best of 3 interleaved rounds. Every bio-rs result was checked equal to upstream by the tests in `tests/`.
-The EoN, PyVCF3, Pyvolve, modlAMP, PhenoGraph, GOATOOLS, SigProfilerMatrixGenerator, DNA Chisel, LapTrack, peptides and baltic rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` / `bench_modlamp` / `bench_phenograph` / `bench_goatools` / `bench_sigprofiler` / `bench_dnachisel` / `bench_laptrack` / `bench_gpl3` alone on the same machine (PhenoGraph, GOATOOLS and SigProfilerMatrixGenerator in a separate venv with scikit-learn 1.9, igraph 1.0, leidenalg 0.12, goatools 1.6.9, SciPy 1.18.1, SigProfilerMatrixGenerator 1.6.0, pandas 3.1.1, DNA Chisel 3.2.16, LapTrack 0.17.1 with pandas 3 and NetworkX in a fourth venv; GOATOOLS on a synthetic GO-like DAG and SigProfilerMatrixGenerator on a synthetic three-chromosome genome, since the real ontology and genomes could not be downloaded here). modlAMP's own correlation and arc methods use joblib on all 4 cores; its worker pool is started before timing.
+The EoN, PyVCF3, Pyvolve, modlAMP, PhenoGraph, GOATOOLS, SigProfilerMatrixGenerator, DNA Chisel, LapTrack, atomium, python-ihm, peptides and baltic rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` / `bench_modlamp` / `bench_phenograph` / `bench_goatools` / `bench_sigprofiler` / `bench_dnachisel` / `bench_laptrack` / `bench_atomium` / `bench_ihm` / `bench_gpl3` alone on the same machine (PhenoGraph, GOATOOLS and SigProfilerMatrixGenerator in a separate venv with scikit-learn 1.9, igraph 1.0, leidenalg 0.12, goatools 1.6.9, SciPy 1.18.1, SigProfilerMatrixGenerator 1.6.0, pandas 3.1.1, DNA Chisel 3.2.16, LapTrack 0.17.1 with pandas 3 and NetworkX in a fourth venv, atomium 1.0.11 and python-ihm 2.13 with NumPy 1.26.4 and SciPy 1.17.1 in a fifth; GOATOOLS on a synthetic GO-like DAG and SigProfilerMatrixGenerator on a synthetic three-chromosome genome, since the real ontology and genomes could not be downloaded here; atomium on random C-alpha positions at 0.1 atoms per cubic angstrom, the density of a protein, timing five `nearby_atoms` calls, and python-ihm on a synthetic model of 40,000 atoms in 10 asymmetric units, with the model's own atom generator inside the time). modlAMP's own correlation and arc methods use joblib on all 4 cores; its worker pool is started before timing.
 
 ```
 pyliftover convert_coordinate ×200000: upstream 1.1708 s, bio-rs 0.5413 s, 2.2x
@@ -35,6 +35,9 @@ DNA Chisel optimize, 3000 codons, UniquifyAllKmers(10) constraint: upstream 22.8
 LapTrack predict_dataframe, 200 frames x 150 cells (28,513 detections): upstream 14.2010 s, bio-rs 1.2690 s, 11.2x
 LapTrack predict (coordinates), 200 frames x 150 cells (28,513 detections): upstream 3.7366 s, bio-rs 0.5478 s, 6.8x
 LapTrack tree_to_dataframe, 200 frames x 150 cells (28,513 detections): upstream 11.2939 s, bio-rs 0.5675 s, 19.9x
+atomium Atom.nearby_atoms(8), 4,152 atoms (5 calls; upstream builds an N x N matrix per call): upstream 0.3604 s, bio-rs 0.0360 s, 10.0x
+atomium Atom.nearby_atoms(8), 8,303 atoms (5 calls; upstream builds an N x N matrix per call): upstream 1.4581 s, bio-rs 0.0780 s, 18.7x
+python-ihm dumper.write to mmCIF, 40,000 atoms (the model's own atom generator is in the time): upstream 0.7773 s, bio-rs 0.3441 s, 2.3x
 propy3 GetALL, 500 residues (bio-rs-gpl): upstream 3.0162 s, bio-rs 0.0598 s, 50.4x
 TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3): upstream 1.1217 s, bio-rs 0.4913 s, 2.3x
 TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3): upstream 1.0520 s, bio-rs 0.0245 s, 42.9x
@@ -78,6 +81,9 @@ EoN Gillespie_SIS, 2000 nodes, tmax=5: upstream 1.8544 s, bio-rs 0.0039 s, 470.4
 | LapTrack predict_dataframe, 200 frames x 150 cells (28,513 detections) | 14.2 s | 1.27 s | 11.2× |
 | LapTrack predict (coordinates), 200 frames x 150 cells (28,513 detections) | 3.74 s | 0.548 s | 6.8× |
 | LapTrack tree_to_dataframe, 200 frames x 150 cells (28,513 detections) | 11.3 s | 0.568 s | 19.9× |
+| atomium Atom.nearby_atoms(8), 4,152 atoms (5 calls; upstream builds an N x N matrix per call) | 0.36 s | 0.036 s | 10.0× |
+| atomium Atom.nearby_atoms(8), 8,303 atoms (5 calls; upstream builds an N x N matrix per call) | 1.46 s | 0.078 s | 18.7× |
+| python-ihm dumper.write to mmCIF, 40,000 atoms (the model's own atom generator is in the time) | 0.777 s | 0.344 s | 2.3× |
 | propy3 GetALL, 500 residues (bio-rs-gpl) | 3.02 s | 0.0598 s | 50.4× |
 | TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3) | 1.12 s | 0.491 s | 2.3× |
 | TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3) | 1.05 s | 0.0245 s | 42.9× |
