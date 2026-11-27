@@ -23,8 +23,12 @@ version = "0.1.0"
 dependencies = [
  "br-core",
  "br-dendropy",
+ "br-eon",
+ "br-newick",
  "br-obonet",
  "br-pyliftover",
+ "br-trees",
+ "br-vcfpy",
  "numpy",
  "pyo3",
  "rayon",
@@ -57,14 +61,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "br-eon"
+version = "0.1.0"
+
+[[package]]
+name = "br-newick"
+version = "0.1.0"
+dependencies = [
+ "br-core",
+]
+
+[[package]]
 name = "br-obonet"
 version = "0.1.0"
 dependencies = [
+ "br-core",
  "fancy-regex",
 ]
 
 [[package]]
 name = "br-pyliftover"
+version = "0.1.0"
+
+[[package]]
+name = "br-trees"
+version = "0.1.0"
+
+[[package]]
+name = "br-vcfpy"
 version = "0.1.0"
 
 [[package]]

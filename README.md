@@ -19,17 +19,25 @@ Rust。每个移植都在同样的输入上与上游库逐一比对，要求结�
 ```bash
 pip install maturin
 maturin develop --release        # from the repository root · 在仓库根目录运行
-pip install -e gpl               # optional GPL adapters (propy3) · 可选的 GPL 适配层
+pip install -e gpl               # optional GPL-2.0 adapters (propy3) · 可选的 GPL 适配层
+pip install -e gpl3              # optional GPL-3.0 adapters (TreeSwift, toytree)
 ```
 
 Each module patches its upstream library in place, or offers new faster functions:
 
 ```python
-from bio_rs import dendropy, obonet, pyliftover
+from bio_rs import dendropy, eon, newick, obonet, pyliftover, vcfpy
 dendropy.install()      # DendroPy SES-MPD/MNTD null models run in Rust
+eon.install()           # EoN.Gillespie_SIR / Gillespie_SIS run in Rust
+newick.install()        # newick.loads / load / read parse in Rust
 obonet.install()        # obonet.read_obo parses tag lines in Rust
 pyliftover.install()    # pyliftover.LiftOver.convert_coordinate uses a Rust index
+vcfpy.install()         # vcfpy.Reader parses the sample columns in Rust
 taxa, D = dendropy.patristic_matrix(tree)   # new: dense patristic distance matrix
+
+from bio_rs_gpl3 import toytree, treeswift    # GPL-3.0 package
+toytree.install()       # linear-time ToyTree._update (parsing big trees was quadratic)
+leaves, D = treeswift.distance_matrix_array(tree)
 ```
 
 每个模块提供 `install()` / `uninstall()`，就地替换上游函数；也有上游没有的新接口（例如
@@ -42,14 +50,21 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 
 | Library 库 | What 内容 | upstream | bio-rs | speed-up |
 |---|---|---|---|---|
-| pyliftover 0.4.1 | `convert_coordinate`, 200k queries | 1.10 s | 0.49 s | 2.2× |
-| | `convert_coordinates` batch (new) | 1.28 s | 0.15 s | 8.3× |
-| | `lift_array` NumPy best-hit lift (new) | 1.13 s | 0.052 s | 22× |
-| DendroPy 5.1.3 | `phylogenetic_distance_matrix`, 1,500 taxa, identical dicts | 8.4 s | 6.2 s | 1.3× |
-| | `patristic_matrix` (new), 1,500 taxa | 8.5 s | 0.014 s | 610× |
-| | SES-MPD null model, 200 taxa × 3 communities × 1,000 replicates | 16.6 s | 0.081 s | 210× |
-| obonet 1.1 | `get_sections` (used by `read_obo`), 360k lines | 1.47 s | 0.27 s | 5.4× |
-| propy3 2.0.1 (GPL, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 2.69 s | 0.052 s | 52× |
+| pyliftover 0.4.1 | `convert_coordinate`, 200k queries | 1.17 s | 0.54 s | 2.2× |
+| | `convert_coordinates` batch (new) | 1.33 s | 0.17 s | 8.0× |
+| | `lift_array` NumPy best-hit lift (new) | 1.09 s | 0.058 s | 19× |
+| DendroPy 5.1.3 | `phylogenetic_distance_matrix`, 1,500 taxa, identical dicts | 8.3 s | 6.3 s | 1.3× |
+| | `patristic_matrix` (new), 1,500 taxa | 8.7 s | 0.014 s | 630× |
+| | SES-MPD null model, 200 taxa × 3 communities × 1,000 replicates | 17.0 s | 0.079 s | 220× |
+| obonet 1.1 | `get_sections` (used by `read_obo`), 360k lines | 1.27 s | 0.23 s | 5.4× |
+| newick 1.11 | `loads`, 20,000 leaves | 0.62 s | 0.076 s | 8.2× |
+| vcfpy 0.14 | `Reader`, 5,000 records × 100 samples | 2.72 s | 0.80 s | 3.4× |
+| EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
+| | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
+| propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
+| toytree 3.0 (GPL-3.0, `bio-rs-gpl3`) | `toytree.tree(newick)`, 20,000 tips | 63.2 s | 0.49 s | 128× |
+| TreeSwift 1.1 (GPL-3.0, `bio-rs-gpl3`) | `distance_matrix()` dict, 2,000 leaves | 1.12 s | 0.49 s | 2.3× |
+| | `distance_matrix_array` (new), 2,000 leaves | 1.05 s | 0.025 s | 43× |
 
 Raw output: [bench/RESULTS.md](bench/RESULTS.md). `patristic_matrix` is compared with building
 DendroPy's full distance matrix, which is how you get all pairwise distances upstream.
@@ -82,6 +97,42 @@ Notes · 说明
   propy3：残基对相关函数只取决于两个残基，先用 propy 自己的函数算好 20×20 表，再由 Rust 按 CPython
   `sum()` 的方式沿序列求和。propy3 是 GPL-2.0-only，适配层放在独立的 `bio-rs-gpl` 包里。
 
+- **newick** (python-newick): the character tokenizer, the subtree splitting and the node
+  fields are ported; the `newick.Node` objects are created with exactly the attributes
+  `Node.__init__` gives them. 300,000 random strings (valid and broken) gave identical trees
+  or identical errors. The remaining time is creating the Python objects.
+  newick：分词、拆分子树和节点字段都在 Rust 里完成，再按 `Node.__init__` 的方式创建节点；30 万条随机输入
+  （合法和非法）结果或报错与上游完全一致。
+- **vcfpy**: the sample columns (`FORMAT` values and genotypes), which take ~80 % of reading
+  time for multi-sample VCFs, are parsed in Rust; values Rust cannot be sure about (escapes,
+  `nan`, `int(" 5")`, ...) are converted by vcfpy's own function, so warnings and errors are
+  unchanged. INFO, ALT and the record itself are still vcfpy's Python code.
+  vcfpy：多样本 VCF 约 80% 的时间花在样本列，这部分在 Rust 里解析；没把握的值仍交给 vcfpy 自己转换，
+  警告与报错不变。
+- **EoN** (Epidemics on Networks): `Gillespie_SIR` and `Gillespie_SIS` pick the next event
+  with `rng.choice(list)`, which converts the whole list of infected nodes or
+  infected→susceptible links to an array on every event, so runs are quadratic. The Rust loop
+  keeps EoN's lists in the same order and draws every number from your NumPy `Generator`'s own
+  bit generator with NumPy's algorithms (`random`, `integers`, `exponential`), so times,
+  counts and the generator state afterwards are identical. These draws are checked against
+  NumPy for PCG64, MT19937, Philox and SFC64 on first use. Weighted runs and
+  `return_full_data=True` still use EoN.
+  EoN：上游每个事件都用 `rng.choice(list)` 把整个列表转成数组，模拟是 O(n²)。Rust 版按同样顺序维护
+  EoN 的列表，并直接从你的 NumPy `Generator` 的位生成器按 NumPy 的算法取随机数，所以事件时间、计数和
+  之后的随机数状态都完全一致；首次使用时会对四种 NumPy 位生成器做自检。带权重和 `return_full_data=True`
+  的情况仍走 EoN。
+- **toytree**: no Rust needed. `ToyTree._update` keys a dict by `Node`, whose hash is
+  `hash(repr(node))`, and every unnumbered internal node has the same repr, so the dict
+  degrades to a list and parsing is quadratic. Keying by `id(node)` is the same mapping, so all
+  heights and coordinates come out identical. Worth reporting upstream.
+  toytree：不需要 Rust。上游用 `hash(repr(node))` 做字典键，未编号的内部节点 repr 全部相同，字典退化成
+  链表，解析变成 O(n²)；改用 `id(node)` 作键，映射和插入顺序完全相同，结果逐项一致。值得向上游报告。
+- **TreeSwift**: the dict-of-dicts output itself (4 million entries for 2,000 leaves) is the
+  cost, so the exact drop-in is only 2.3×; `distance_matrix_array` gives the same numbers as a
+  NumPy matrix.
+  TreeSwift：字典输出本身（2000 个叶子就有 400 万项）就是瓶颈，原样替换只快 2.3×；
+  `distance_matrix_array` 以 NumPy 矩阵给出同样的数值。
+
 ## What is not accelerated, and why · 哪些不做，为什么
 
 Of the 334 catalogued libraries, 16 already ship Rust (e.g. sourmash, gseapy, SnapATAC2,
@@ -90,6 +141,8 @@ pipelines or frameworks whose time goes to external programs, NumPy/Numba or com
 40 are deep-learning/GPU, and 71 are web clients, workflow engines, viewers or thin file-format
 wrappers. Rewriting those would not make them faster. The 44 tier-A libraries are being profiled
 and ported in batches; the full list and status are in [docs/ROADMAP.md](docs/ROADMAP.md).
+Some tier-A libraries were measured and left alone because they are already fast enough:
+pyfaidx (index build 180 MB/s, random fetches about 10 µs) and screed (2.5 µs per FASTQ read).
 
 334 个库中：16 个已含 Rust，71 个核心已编译，92 个是时间花在外部程序或已编译依赖上的流程/框架，
 40 个是深度学习/GPU，71 个是网络接口、工作流、可视化或薄封装，重写它们不会更快。44 个 A 级库分批实测、
@@ -100,20 +153,22 @@ and ported in batches; the full list and status are in [docs/ROADMAP.md](docs/RO
 - `crates/br-*`: one Rust crate per upstream library (plus `br-core` shared numerics); each keeps
   its upstream licence. 每个上游库一个 crate，各自沿用上游许可证。
 - `python/`: the `bio_rs._core` extension and the `bio_rs` Python package.
-- `gpl/`: `bio-rs-gpl`, adapters for GPL-licensed upstreams (never linked into the main wheel).
+- `gpl/`: `bio-rs-gpl` (GPL-2.0-only) and `gpl3/`: `bio-rs-gpl3` (GPL-3.0-only), pure-Python
+  adapters for GPL-licensed upstreams; the main wheel never imports them.
 - `tests/`: comparisons against the upstream libraries; `bench/`: benchmarks.
 
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet propy3
+pip install pytest pyliftover DendroPy obonet newick vcfpy EoN propy3 toytree treeswift
 python -m pytest tests
 ```
 
 ## Licence · 许可
 
-The main wheel is `MIT AND Apache-2.0 AND BSD-3-Clause` (each crate states its own licence;
-ported code keeps its upstream copyright, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
-`bio-rs-gpl` is GPL-2.0-only. Contributors: [CONTRIBUTORS.md](CONTRIBUTORS.md).
+The main wheel is `MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause-Patent` (each crate
+states its own licence; ported code keeps its upstream copyright, see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). `bio-rs-gpl` is GPL-2.0-only and
+`bio-rs-gpl3` is GPL-3.0-only. Contributors: [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
-主 wheel 为宽松许可；`bio-rs-gpl` 为 GPL-2.0-only。贡献者见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。
+主 wheel 为宽松许可；`bio-rs-gpl` 为 GPL-2.0-only，`bio-rs-gpl3` 为 GPL-3.0-only。贡献者见 [CONTRIBUTORS.md](CONTRIBUTORS.md)。

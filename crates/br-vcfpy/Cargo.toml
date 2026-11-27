@@ -1,0 +1,8 @@
+[package]
+name = "br-vcfpy"
+description = "vcfpy's FORMAT/sample-column value parsing: which values Rust converts exactly like Python's int()/float()"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "MIT"
+publish = false

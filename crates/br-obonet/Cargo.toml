@@ -8,4 +8,5 @@ license = "BSD-2-Clause-Patent"
 publish = false
 
 [dependencies]
+br-core = { path = "../br-core" }
 fancy-regex = "0.14"

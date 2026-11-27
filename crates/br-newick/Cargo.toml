@@ -1,0 +1,11 @@
+[package]
+name = "br-newick"
+description = "python-newick's tokenizer and tree builder (newick.loads), reproducing its token levels and node fields"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+br-core = { path = "../br-core" }

@@ -2,7 +2,7 @@
 
 Run from the repository root after ``maturin develop --release``:
     python bench/run_benchmarks.py [--quick]
-The GPL adapter benchmarks run only if ``bio-rs-gpl`` is installed.
+The GPL adapter benchmarks run only if ``bio-rs-gpl`` / ``bio-rs-gpl3`` are installed.
 """
 import argparse
 import gc
@@ -90,6 +90,78 @@ def bench_obonet(quick):
     return [(f"obonet get_sections, {len(lines)} lines", up, fast)]
 
 
+def bench_newick(quick):
+    import newick
+    from test_dendropy import random_newick
+
+    from bio_rs import newick as bn
+    n = 2000 if quick else 20000
+    s = random_newick(n, random.Random(1), missing=0.1)
+    return [(f"newick.loads, {n} leaves", lambda: bn._UP["loads"](s), lambda: bn.loads(s))]
+
+
+def synthetic_vcf(n_samples, n_records, seed=0):
+    rnd = random.Random(seed)
+    out = ["##fileformat=VCFv4.2\n##contig=<ID=chr1,length=248956422>\n",
+           '##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">\n',
+           '##INFO=<ID=AF,Number=A,Type=Float,Description="AF">\n',
+           '##FORMAT=<ID=GT,Number=1,Type=String,Description="GT">\n',
+           '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="DP">\n',
+           '##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="GQ">\n',
+           '##FORMAT=<ID=AD,Number=R,Type=Integer,Description="AD">\n',
+           "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t"
+           + "\t".join(f"S{i}" for i in range(n_samples)) + "\n"]
+    pos = 0
+    for r in range(n_records):
+        pos += rnd.randint(1, 500)
+        ref = rnd.choice("ACGT")
+        alt = rnd.choice([c for c in "ACGT" if c != ref])
+        calls = "\t".join(f"{rnd.choice(['0/0', '0/1', '1/1', './.', '0|1'])}:{rnd.randint(0, 99)}:"
+                          f"{rnd.randint(0, 99)}:{rnd.randint(0, 50)},{rnd.randint(0, 50)}" for _ in range(n_samples))
+        out.append(f"chr1\t{pos}\trs{r}\t{ref}\t{alt}\t{rnd.random() * 100:.2f}\tPASS\t"
+                   f"DP={rnd.randint(10, 2000)};AF={rnd.random():.4f}\tGT:DP:GQ:AD\t{calls}\n")
+    return "".join(out)
+
+
+def bench_vcfpy(quick):
+    import vcfpy
+
+    from bio_rs import vcfpy as bv
+    n = 500 if quick else 5000
+    text = synthetic_vcf(100, n)
+
+    def read():
+        for rec in vcfpy.Reader.from_stream(io.StringIO(text)):
+            rec.calls
+
+    def fast():
+        bv.install()
+        try:
+            read()
+        finally:
+            bv.uninstall()
+    return [(f"vcfpy Reader, {n} records x 100 samples", read, fast)]
+
+
+def bench_eon(quick):
+    import EoN
+    import networkx as nx
+
+    from bio_rs import eon as be
+    be._enabled()  # one-time check of the Rust draws against NumPy
+    n = 2000 if quick else 10000
+    G = nx.fast_gnp_random_graph(n, 8 / n, seed=2)
+    H = nx.fast_gnp_random_graph(2000, 0.003, seed=1)
+
+    def sir(f):
+        return lambda: f(G, 0.4, 1.0, rho=0.001, rng=np.random.default_rng(5))
+
+    def sis(f):
+        return lambda: f(H, 0.5, 1.0, tmax=5, rng=np.random.default_rng(4))
+    return [(f"EoN Gillespie_SIR, {n} nodes", sir(be._UP["Gillespie_SIR"]), sir(be.Gillespie_SIR)),
+            ("EoN Gillespie_SIS, 2000 nodes, tmax=5", sis(be._UP["Gillespie_SIS"]), sis(be.Gillespie_SIS))]
+
+
 def bench_propy(quick):
     try:
         from bio_rs_gpl import propy as bp
@@ -110,13 +182,42 @@ def bench_propy(quick):
     return [("propy3 GetALL, 500 residues (bio-rs-gpl)", up, fast)]
 
 
+def bench_gpl3(quick):
+    try:
+        from bio_rs_gpl3 import toytree as btt
+        from bio_rs_gpl3 import treeswift as bts
+    except ImportError:
+        return []
+    import toytree
+    import treeswift
+    from test_dendropy import random_newick
+    out = []
+    n = 500 if quick else 2000
+    t = treeswift.read_tree_newick(random_newick(n, random.Random(1)))
+    out.append((f"TreeSwift distance_matrix (dict), {n} leaves (bio-rs-gpl3)",
+                lambda: bts._UP["distance_matrix"](t), lambda: bts.distance_matrix(t)))
+    out.append((f"TreeSwift distance_matrix_array (new), {n} leaves (bio-rs-gpl3)",
+                lambda: bts._UP["distance_matrix"](t), lambda: bts.distance_matrix_array(t)))
+    n = 2000 if quick else 20000
+    s = random_newick(n, random.Random(1))
+
+    def fast():
+        btt.install()
+        try:
+            toytree.tree(s)
+        finally:
+            btt.uninstall()
+    out.append((f"toytree.tree (parse), {n} tips (bio-rs-gpl3)", lambda: toytree.tree(s), fast))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
     args = ap.parse_args()
     rounds = 1 if args.quick else 3
     rows = []
-    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_propy):
+    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_eon, bench_propy, bench_gpl3):
         for name, up, fast in mk(args.quick):
             tu, tf = [], []
             for _ in range(rounds):

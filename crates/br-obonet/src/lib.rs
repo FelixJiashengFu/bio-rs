@@ -20,11 +20,7 @@ fn pattern() -> &'static Regex {
     })
 }
 
-/// Whether `c` is whitespace for Python's `str.isspace()` / `str.strip()`.
-pub fn py_isspace(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c' | '\x1c'..='\x1f' | '\u{85}' | '\u{a0}'
-        | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
-}
+pub use br_core::py_isspace;
 
 /// Parsed tag line (`obonet.read.TagLine`).
 #[derive(Debug, Clone, PartialEq, Eq)]

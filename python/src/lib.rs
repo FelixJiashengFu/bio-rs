@@ -5,6 +5,10 @@ mod pyliftover;
 mod dendropy;
 mod obonet;
 mod seqstat;
+mod trees;
+mod newick;
+mod vcfpy;
+mod eon;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -13,5 +17,9 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     dendropy::register(m)?;
     obonet::register(m)?;
     seqstat::register(m)?;
+    trees::register(m)?;
+    newick::register(m)?;
+    vcfpy::register(m)?;
+    eon::register(m)?;
     Ok(())
 }

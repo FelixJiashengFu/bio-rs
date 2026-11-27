@@ -3,7 +3,7 @@ name = "bio-rs-py"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
-license = "MIT AND Apache-2.0 AND BSD-3-Clause"
+license = "MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause-Patent"
 publish = false
 
 [lib]
@@ -18,3 +18,7 @@ br-core = { path = "../crates/br-core" }
 br-pyliftover = { path = "../crates/br-pyliftover" }
 br-dendropy = { path = "../crates/br-dendropy" }
 br-obonet = { path = "../crates/br-obonet" }
+br-trees = { path = "../crates/br-trees" }
+br-newick = { path = "../crates/br-newick" }
+br-vcfpy = { path = "../crates/br-vcfpy" }
+br-eon = { path = "../crates/br-eon" }

@@ -54,3 +54,14 @@ mod tests {
         assert_eq!(lag_means(&[0, 1, 1, 0], &t, 2, &[1, 2], true), vec![(1.0 + 3.0 + 2.0) / 3.0, (1.0 + 2.0) / 2.0]);
     }
 }
+
+/// Whether `c` is whitespace for Python's `str.isspace()` / `str.strip()`.
+pub fn py_isspace(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c' | '\x1c'..='\x1f' | '\u{85}' | '\u{a0}'
+        | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
+}
+
+/// Python's `str.strip()` with no arguments.
+pub fn py_strip(s: &str) -> &str {
+    s.trim_matches(py_isspace)
+}

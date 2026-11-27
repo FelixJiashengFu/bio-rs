@@ -1,26 +1,41 @@
 # Benchmark results · 基准结果
 
-`python bench/run_benchmarks.py`, Python 3.13.18, Linux x86-64 cloud VM (4 vCPU), release build, 2026-11-27.
+`python bench/run_benchmarks.py`, Python 3.13.18, NumPy 2.5.5, Linux x86-64 cloud VM (4 vCPU), release build, 2026-11-27.
 Best of 3 interleaved rounds. Every bio-rs result was checked equal to upstream by the tests in `tests/`.
+The EoN rows were added later with `bench_eon` alone on the same machine.
 
 ```
-pyliftover convert_coordinate ×200000: upstream 1.0956 s, bio-rs 0.4946 s, 2.2x
-pyliftover convert_coordinates (batch) ×200000: upstream 1.2789 s, bio-rs 0.1534 s, 8.3x
-pyliftover lift_array ×200000: upstream 1.1270 s, bio-rs 0.0524 s, 21.5x
-DendroPy phylogenetic_distance_matrix, 1500 taxa (exact dicts): upstream 8.3702 s, bio-rs 6.2228 s, 1.3x
-DendroPy patristic_matrix (new), 1500 taxa: upstream 8.4881 s, bio-rs 0.0140 s, 607.4x
-DendroPy SES-MPD, 200 taxa, 3 communities, 1000 replicates: upstream 16.5992 s, bio-rs 0.0806 s, 205.8x
-obonet get_sections, 360126 lines: upstream 1.4723 s, bio-rs 0.2729 s, 5.4x
-propy3 GetALL, 500 residues (bio-rs-gpl): upstream 2.6856 s, bio-rs 0.0517 s, 51.9x
+pyliftover convert_coordinate ×200000: upstream 1.1708 s, bio-rs 0.5413 s, 2.2x
+pyliftover convert_coordinates (batch) ×200000: upstream 1.3290 s, bio-rs 0.1657 s, 8.0x
+pyliftover lift_array ×200000: upstream 1.0929 s, bio-rs 0.0577 s, 18.9x
+DendroPy phylogenetic_distance_matrix, 1500 taxa (exact dicts): upstream 8.2793 s, bio-rs 6.2808 s, 1.3x
+DendroPy patristic_matrix (new), 1500 taxa: upstream 8.7280 s, bio-rs 0.0139 s, 629.0x
+DendroPy SES-MPD, 200 taxa, 3 communities, 1000 replicates: upstream 17.0074 s, bio-rs 0.0785 s, 216.7x
+obonet get_sections, 360126 lines: upstream 1.2693 s, bio-rs 0.2337 s, 5.4x
+newick.loads, 20000 leaves: upstream 0.6215 s, bio-rs 0.0758 s, 8.2x
+vcfpy Reader, 5000 records x 100 samples: upstream 2.7219 s, bio-rs 0.7959 s, 3.4x
+propy3 GetALL, 500 residues (bio-rs-gpl): upstream 3.0162 s, bio-rs 0.0598 s, 50.4x
+TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3): upstream 1.1217 s, bio-rs 0.4913 s, 2.3x
+TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3): upstream 1.0520 s, bio-rs 0.0245 s, 42.9x
+toytree.tree (parse), 20000 tips (bio-rs-gpl3): upstream 63.2173 s, bio-rs 0.4928 s, 128.3x
+EoN Gillespie_SIR, 10000 nodes: upstream 12.4549 s, bio-rs 0.0266 s, 468.7x
+EoN Gillespie_SIS, 2000 nodes, tmax=5: upstream 1.8544 s, bio-rs 0.0039 s, 470.4x
 ```
 
 | Benchmark | upstream | bio-rs | speed-up |
 |---|---|---|---|
-| pyliftover convert_coordinate ×200000 | 1.1 s | 0.495 s | 2.2× |
-| pyliftover convert_coordinates (batch) ×200000 | 1.28 s | 0.153 s | 8.3× |
-| pyliftover lift_array ×200000 | 1.13 s | 0.0524 s | 21.5× |
-| DendroPy phylogenetic_distance_matrix, 1500 taxa (exact dicts) | 8.37 s | 6.22 s | 1.3× |
-| DendroPy patristic_matrix (new), 1500 taxa | 8.49 s | 0.014 s | 607.4× |
-| DendroPy SES-MPD, 200 taxa, 3 communities, 1000 replicates | 16.6 s | 0.0806 s | 205.8× |
-| obonet get_sections, 360126 lines | 1.47 s | 0.273 s | 5.4× |
-| propy3 GetALL, 500 residues (bio-rs-gpl) | 2.69 s | 0.0517 s | 51.9× |
+| pyliftover convert_coordinate ×200000 | 1.17 s | 0.541 s | 2.2× |
+| pyliftover convert_coordinates (batch) ×200000 | 1.33 s | 0.166 s | 8.0× |
+| pyliftover lift_array ×200000 | 1.09 s | 0.0577 s | 18.9× |
+| DendroPy phylogenetic_distance_matrix, 1500 taxa (exact dicts) | 8.28 s | 6.28 s | 1.3× |
+| DendroPy patristic_matrix (new), 1500 taxa | 8.73 s | 0.0139 s | 629.0× |
+| DendroPy SES-MPD, 200 taxa, 3 communities, 1000 replicates | 17 s | 0.0785 s | 216.7× |
+| obonet get_sections, 360126 lines | 1.27 s | 0.234 s | 5.4× |
+| newick.loads, 20000 leaves | 0.622 s | 0.0758 s | 8.2× |
+| vcfpy Reader, 5000 records x 100 samples | 2.72 s | 0.796 s | 3.4× |
+| propy3 GetALL, 500 residues (bio-rs-gpl) | 3.02 s | 0.0598 s | 50.4× |
+| TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3) | 1.12 s | 0.491 s | 2.3× |
+| TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3) | 1.05 s | 0.0245 s | 42.9× |
+| toytree.tree (parse), 20000 tips (bio-rs-gpl3) | 63.2 s | 0.493 s | 128.3× |
+| EoN Gillespie_SIR, 10000 nodes | 12.5 s | 0.0266 s | 468.7× |
+| EoN Gillespie_SIS, 2000 nodes, tmax=5 | 1.85 s | 0.0039 s | 470.4× |
