@@ -1,4 +1,4 @@
-"""Fast OBO parsing for ``obonet`` (tested with 1.1).
+"""Fast OBO parsing for ``obonet`` (tested with 1.3).
 
 ``obonet.read_obo`` spends most of its time matching every tag line against
 a Python regular expression. bio-rs splits the file into stanzas and parses

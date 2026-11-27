@@ -1,4 +1,4 @@
-//! Port of obonet 1.1 `read.py` parsing (© 2016– Daniel Himmelstein and contributors,
+//! Port of obonet 1.3 `read.py` parsing (© 2016– Daniel Himmelstein and contributors,
 //! BSD-2-Clause-Patent).
 //!
 //! `tag_line_pattern` is translated to a backtracking regex with Python's definitions of

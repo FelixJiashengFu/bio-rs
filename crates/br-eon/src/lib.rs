@@ -7,8 +7,7 @@
 //! event. Here the same lists are kept in the same order and an element is picked with the
 //! same draw (``rng.integers(0, len)``), so every event, time and count is identical.
 
-pub mod npy;
-mod ziggurat;
+pub use br_nprandom as npy;
 
 use npy::BitSource;
 

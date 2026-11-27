@@ -2,7 +2,7 @@
 
 `python bench/run_benchmarks.py`, Python 3.13.18, NumPy 2.5.5, Linux x86-64 cloud VM (4 vCPU), release build, 2026-11-27.
 Best of 3 interleaved rounds. Every bio-rs result was checked equal to upstream by the tests in `tests/`.
-The EoN and PyVCF3 rows were added later with `bench_eon` / `bench_pyvcf` alone on the same machine.
+The EoN, PyVCF3 and Pyvolve rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` alone on the same machine.
 
 ```
 pyliftover convert_coordinate ×200000: upstream 1.1708 s, bio-rs 0.5413 s, 2.2x
@@ -15,6 +15,8 @@ obonet get_sections, 360126 lines: upstream 1.2693 s, bio-rs 0.2337 s, 5.4x
 newick.loads, 20000 leaves: upstream 0.6215 s, bio-rs 0.0758 s, 8.2x
 vcfpy Reader, 5000 records x 100 samples: upstream 2.7219 s, bio-rs 0.7959 s, 3.4x
 PyVCF3 Reader, 5000 records x 100 samples: upstream 2.1100 s, bio-rs 1.0105 s, 2.1x
+Pyvolve Evolver, 50 taxa, 2000 sites, nucleotide: upstream 2.1055 s, bio-rs 0.1483 s, 14.2x
+Pyvolve Evolver, 50 taxa, 300 sites, codon (GY, omega=0.5): upstream 0.5049 s, bio-rs 0.0604 s, 8.4x
 propy3 GetALL, 500 residues (bio-rs-gpl): upstream 3.0162 s, bio-rs 0.0598 s, 50.4x
 TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3): upstream 1.1217 s, bio-rs 0.4913 s, 2.3x
 TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3): upstream 1.0520 s, bio-rs 0.0245 s, 42.9x
@@ -35,6 +37,8 @@ EoN Gillespie_SIS, 2000 nodes, tmax=5: upstream 1.8544 s, bio-rs 0.0039 s, 470.4
 | newick.loads, 20000 leaves | 0.622 s | 0.0758 s | 8.2× |
 | vcfpy Reader, 5000 records x 100 samples | 2.72 s | 0.796 s | 3.4× |
 | PyVCF3 Reader, 5000 records x 100 samples | 2.11 s | 1.01 s | 2.1× |
+| Pyvolve Evolver, 50 taxa, 2000 sites, nucleotide | 2.11 s | 0.148 s | 14.2× |
+| Pyvolve Evolver, 50 taxa, 300 sites, codon (GY, omega=0.5) | 0.505 s | 0.0604 s | 8.4× |
 | propy3 GetALL, 500 residues (bio-rs-gpl) | 3.02 s | 0.0598 s | 50.4× |
 | TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3) | 1.12 s | 0.491 s | 2.3× |
 | TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3) | 1.05 s | 0.0245 s | 42.9× |

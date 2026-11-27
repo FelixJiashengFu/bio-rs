@@ -1,5 +1,7 @@
 //! Ziggurat tables of NumPy's ``random_standard_exponential`` (numpy/random/src/distributions/
-//! ziggurat_constants.h, © NumPy developers, BSD-3-Clause), copied bit for bit.
+//! ziggurat_constants.h, © NumPy developers, BSD-3-Clause; NumPy's ziggurat methods are derived
+//! from Julia, © 2009–2019 Jeff Bezanson, Stefan Karpinski, Viral B. Shah and contributors,
+//! MIT), copied bit for bit.
 
 pub const KE_DOUBLE: [u64; 256] = [
     0x001c5214272497c6, 0x0000000000000000, 0x00137d5bd79c317e, 0x00186ef58e3f3c10,

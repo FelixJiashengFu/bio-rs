@@ -17,65 +17,25 @@ handed to EoN as well, before any random number is drawn.
 ``install()`` / ``uninstall()`` patch ``EoN.Gillespie_SIR`` and ``EoN.Gillespie_SIS`` (and
 the same names in ``EoN.simulation``).
 """
-import random as _random
-
 import EoN as _EoN
 import numpy as np
 from EoN import simulation as _sim
 
+from bio_rs import _nprandom
 from bio_rs._core import eon as _rs
 
 __all__ = ["Gillespie_SIR", "Gillespie_SIS", "install", "uninstall"]
 
 _UP = {"Gillespie_SIR": _sim.Gillespie_SIR, "Gillespie_SIS": _sim.Gillespie_SIS}
 _LISTDICT = (_sim._ListDict_, dict(vars(_sim._ListDict_)))
-_OK = None
 _EXACT = 2 ** 53
 
 
-def _selftest():
-    rnd = _random.Random(7)
-    bounds = [1, 2, 3, 10, 1000, 2 ** 31, 2 ** 32 - 1, 2 ** 32, 2 ** 32 + 1, 2 ** 40, 2 ** 62, 2 ** 63 - 1]
-    ops = []
-    for _ in range(20000):
-        k = rnd.randrange(3)
-        ops.append((0, 0.0, 0) if k == 0 else (1, 0.0, rnd.choice(bounds)) if k == 1
-                   else (2, rnd.choice([1.0, 0.25, 1e-3, 37.5]), 0))
-    # make sure the rare ziggurat branches are reached
-    ops += [(2, 1.0, 0)] * 30000
-    for bg in (np.random.PCG64, np.random.MT19937, np.random.Philox, np.random.SFC64):
-        g1, g2 = np.random.Generator(bg(2024)), np.random.Generator(bg(2024))
-        want = []
-        for op, a, n in ops:
-            if op == 0:
-                want.append(g1.random())
-            elif op == 1:
-                want.append(float(g1.integers(0, n)))
-            else:
-                want.append(g1.exponential(a))
-        with g2.bit_generator.lock:
-            got = _rs.draws(g2.bit_generator.capsule, ops)
-        if got != want or not _same(g1.bit_generator.state, g2.bit_generator.state):
-            return False
-    return True
-
-
-def _same(a, b):
-    if isinstance(a, dict) and isinstance(b, dict):
-        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
-    if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
-        return np.array_equal(a, b)
-    return a == b
+_same = _nprandom.same_state
 
 
 def _enabled():
-    global _OK
-    if _OK is None:
-        try:
-            _OK = _selftest()
-        except Exception:  # noqa: BLE001
-            _OK = False
-    return _OK
+    return _nprandom.enabled()
 
 
 def _pristine():

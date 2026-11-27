@@ -4,5 +4,8 @@ description = "EoN's Gillespie SIR/SIS loops on a CSR graph, drawing from a NumP
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
-license = "MIT AND BSD-3-Clause"
+license = "MIT"
 publish = false
+
+[dependencies]
+br-nprandom = { path = "../br-nprandom" }

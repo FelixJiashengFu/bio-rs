@@ -26,13 +26,14 @@ pip install -e gpl3              # optional GPL-3.0 adapters (TreeSwift, toytree
 Each module patches its upstream library in place, or offers new faster functions:
 
 ```python
-from bio_rs import dendropy, eon, newick, obonet, pyliftover, pyvcf, vcfpy
+from bio_rs import dendropy, eon, newick, obonet, pyliftover, pyvcf, pyvolve, vcfpy
 dendropy.install()      # DendroPy SES-MPD/MNTD null models run in Rust
 eon.install()           # EoN.Gillespie_SIR / Gillespie_SIS run in Rust
 newick.install()        # newick.loads / load / read parse in Rust
 obonet.install()        # obonet.read_obo parses tag lines in Rust
 pyliftover.install()    # pyliftover.LiftOver.convert_coordinate uses a Rust index
 pyvcf.install()         # PyVCF3 (import vcf) parses the sample columns in Rust
+pyvolve.install()       # pyvolve.Evolver evolves sites along each branch in Rust
 vcfpy.install()         # vcfpy.Reader parses the sample columns in Rust
 taxa, D = dendropy.patristic_matrix(tree)   # new: dense patristic distance matrix
 
@@ -57,10 +58,12 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 | DendroPy 5.1.3 | `phylogenetic_distance_matrix`, 1,500 taxa, identical dicts | 8.3 s | 6.3 s | 1.3× |
 | | `patristic_matrix` (new), 1,500 taxa | 8.7 s | 0.014 s | 630× |
 | | SES-MPD null model, 200 taxa × 3 communities × 1,000 replicates | 17.0 s | 0.079 s | 220× |
-| obonet 1.1 | `get_sections` (used by `read_obo`), 360k lines | 1.27 s | 0.23 s | 5.4× |
+| obonet 1.3 | `get_sections` (used by `read_obo`), 360k lines | 1.27 s | 0.23 s | 5.4× |
 | newick 1.11 | `loads`, 20,000 leaves | 0.62 s | 0.076 s | 8.2× |
 | vcfpy 0.14 | `Reader`, 5,000 records × 100 samples | 2.72 s | 0.80 s | 3.4× |
 | PyVCF3 1.0.4 | `vcf.Reader`, 5,000 records × 100 samples | 2.11 s | 1.01 s | 2.1× |
+| Pyvolve 1.1 | `Evolver`, 50 taxa × 2,000 nucleotide sites | 2.11 s | 0.15 s | 14× |
+| | `Evolver`, 50 taxa × 300 codons (GY) | 0.50 s | 0.060 s | 8.4× |
 | EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
 | | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
 | propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
@@ -121,6 +124,19 @@ Notes · 说明
   `CallData` 和 `_Call` 完全相同；没把握的数字交给 Python 的 `int`/`float`，PyVCF3 会报错的值交还给 PyVCF3。
   4300 个随机 VCF 结果一致。样本循环本身快 3.5×；但每个 call 都引用回所属记录，回收这些循环引用的开销
   两边一样，所以整体是 2.1×。
+- **Pyvolve**: with the default `algorithm=0`, every site on every branch is
+  `deepcopy(site)` plus `_generate_prob_from_unif`, which calls `np.sum` on the matrix row and
+  `rng.uniform(0, 1)`. That loop runs in Rust: new `Site` objects are built the way `deepcopy`
+  builds them, the uniform numbers come from the `Evolver`'s own NumPy `Generator` with NumPy's
+  algorithm, and states are picked with the same running sum, so alignments, ancestral
+  sequences, substitution counts and the generator state are identical (checked for all four
+  NumPy bit generators). Matrix exponentiation, substitution counting and shuffling are still
+  Pyvolve's code; the Gillespie `algorithm=1` is left to Pyvolve.
+  Pyvolve：默认算法下，每条枝上的每个位点都要 `deepcopy` 再调用 `_generate_prob_from_unif`
+  （其中有 `np.sum` 和 `rng.uniform`）。这段循环放进 Rust：按 `deepcopy` 的方式建新 `Site`，
+  直接从 `Evolver` 自己的 NumPy `Generator` 按 NumPy 算法取均匀随机数，用同样的累加顺序选状态，
+  所以序列、祖先序列、替换计数和随机数状态都完全一致（四种 NumPy 位生成器都验证过）。
+  矩阵指数、替换计数和打乱仍是 Pyvolve 自己的代码；Gillespie 算法（`algorithm=1`）仍走 Pyvolve。
 - **EoN** (Epidemics on Networks): `Gillespie_SIR` and `Gillespie_SIS` pick the next event
   with `rng.choice(list)`, which converts the whole list of infected nodes or
   infected→susceptible links to an array on every event, so runs are quadratic. The Rust loop
@@ -173,11 +189,12 @@ the same objects, so it was left alone.
 - `gpl/`: `bio-rs-gpl` (GPL-2.0-only) and `gpl3/`: `bio-rs-gpl3` (GPL-3.0-only), pure-Python
   adapters for GPL-licensed upstreams; the main wheel never imports them.
 - `tests/`: comparisons against the upstream libraries; `bench/`: benchmarks.
+- `licenses/`: the upstream licence files, reproduced in full. 上游许可证全文。
 
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 EoN propy3 toytree treeswift
+pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve EoN propy3 toytree treeswift
 python -m pytest tests
 ```
 

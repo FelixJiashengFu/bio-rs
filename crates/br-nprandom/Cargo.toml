@@ -1,0 +1,8 @@
+[package]
+name = "br-nprandom"
+description = "numpy.random.Generator draws (random, uniform, integers, exponential) on top of a NumPy bit generator, bit for bit"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-3-Clause AND MIT"
+publish = false

@@ -163,6 +163,38 @@ def bench_pyvcf(quick):
     return [(f"PyVCF3 Reader, {n} records x 100 samples", read, fast)]
 
 
+def bench_pyvolve(quick):
+    import numpy as np
+    import pyvolve
+
+    from bio_rs import _nprandom
+    from bio_rs import pyvolve as bp
+    _nprandom.enabled()  # one-time check of the Rust draws against NumPy
+    rnd = random.Random(1)
+    nodes = [f"t{i}:{rnd.random() * 0.1:.4f}" for i in range(50)]
+    while len(nodes) > 1:
+        a, b = nodes.pop(rnd.randrange(len(nodes))), nodes.pop(rnd.randrange(len(nodes)))
+        nodes.append(f"({a},{b}):{rnd.random() * 0.1:.4f}")
+    tree = pyvolve.read_tree(tree=nodes[0].rsplit(":", 1)[0] + ";")
+    out = []
+    for label, model, params, size in (("nucleotide", "nucleotide", None, 200 if quick else 2000),
+                                       ("codon (GY, omega=0.5)", "GY", {"omega": 0.5}, 30 if quick else 300)):
+        np.random.seed(0)
+        part = pyvolve.Partition(models=pyvolve.Model(model, params), size=size)
+
+        def run(part=part):
+            pyvolve.Evolver(tree=tree, partitions=part)(seqfile=None, ratefile=None, infofile=None, seed=1)
+
+        def fast(run=run):
+            bp.install()
+            try:
+                run()
+            finally:
+                bp.uninstall()
+        out.append((f"Pyvolve Evolver, 50 taxa, {size} sites, {label}", run, fast))
+    return out
+
+
 def bench_eon(quick):
     import EoN
     import networkx as nx
@@ -237,7 +269,7 @@ def main():
     args = ap.parse_args()
     rounds = 1 if args.quick else 3
     rows = []
-    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_eon, bench_propy, bench_gpl3):
+    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_eon, bench_propy, bench_gpl3):
         for name, up, fast in mk(args.quick):
             tu, tf = [], []
             for _ in range(rounds):

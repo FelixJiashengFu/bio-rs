@@ -6,17 +6,21 @@ licence of the code it ports; the original copyright notices are reproduced here
 | Component | Ported from | Copyright | Licence |
 |---|---|---|---|
 | `br-pyliftover` | pyliftover 0.4.1 (`IntervalTree`, `convert_coordinate`) | © 2013 Konstantin Tretyakov | MIT |
-| `br-dendropy`, `bio_rs.dendropy` | DendroPy 5.1.3 (`PhylogeneticDistanceMatrix.compile_from_tree`, `_calculate_standardized_effect_size`) | © 2010–2015 Jeet Sukumaran and Mark T. Holder | BSD-3-Clause |
-| `br-obonet`, `bio_rs.obonet` | obonet 1.1 (`get_sections`, `parse_tag_line`, `tag_line_pattern`) | © Daniel Himmelstein and contributors | BSD-2-Clause-Patent |
+| `br-dendropy`, `bio_rs.dendropy` | DendroPy 5.1.3 (`PhylogeneticDistanceMatrix.compile_from_tree`, `_calculate_standardized_effect_size`) | © 2010–2026 Jeet Sukumaran, Mark T Holder and Matthew Andres Moreno | BSD-3-Clause |
+| `br-obonet`, `bio_rs.obonet` | obonet 1.3.0 (`get_sections`, `parse_tag_line`, `tag_line_pattern`) | © 2015–2020 Daniel Himmelstein and contributors | BSD-2-Clause-Patent |
 | `br-newick`, `bio_rs.newick` | newick 1.11 (`NewickString`, `loads`, `Node.__init__` fields) | © Robert Forkel and contributors | Apache-2.0 |
-| `br-vcfpy`, `bio_rs.vcfpy` | vcfpy 0.14 (`RecordParser._handle_calls`, `parse_field_value`, `Call`) | © Manuel Holtgrewe and contributors | MIT |
+| `br-vcfpy`, `bio_rs.vcfpy` | vcfpy 0.14 (`RecordParser._handle_calls`, `parse_field_value`, `Call`) | © 2016 Berlin Institute of Health | MIT |
 | `bio_rs.pyvcf` (`python/src/pyvcf.rs`) | PyVCF3 1.0.4 (`Reader._parse_samples`, `_map`, `_Call.__init__`) | © 2011–2012 Population Genetics Technologies Ltd; © 2011 John Dougherty | BSD-3-Clause AND MIT |
-| `br-eon`, `bio_rs.eon` | EoN 2.0 (`Gillespie_SIR`, `Gillespie_SIS`, `_ListDict_`) | © Joel C. Miller, Istvan Z. Kiss, Péter L. Simon and contributors | MIT |
-| `br-eon` (`npy.rs`, `ziggurat.rs`) | NumPy random distributions (`random_bounded_uint64`, `random_standard_exponential`, ziggurat tables) | © NumPy Developers | BSD-3-Clause |
+| `br-eon`, `bio_rs.eon` | EoN 2.0 (`Gillespie_SIR`, `Gillespie_SIS`, `_ListDict_`) | © 2016 Joel C Miller | MIT |
+| `br-pyvolve`, `bio_rs.pyvolve` | Pyvolve 1.1.0 (`Evolver._evolve_branch`, `_generate_prob_from_unif`) | © 2015 Stephanie J. Spielman | BSD-2-Clause |
+| `br-nprandom` | NumPy random distributions (`random_bounded_uint64`, `random_standard_exponential`, `random_uniform`, ziggurat tables) | © 2005–2017 NumPy Developers; the ziggurat method is derived from Julia, © 2009–2019 Jeff Bezanson, Stefan Karpinski, Viral B. Shah and contributors | BSD-3-Clause AND MIT |
 | `br-core` | CPython `sum()` float compensation (`Python/bltinmodule.c`) | © Python Software Foundation | PSF-2.0 |
 | `bio-rs-gpl` (`gpl/`, separate package) | propy3 2.0.1 (`PseudoAAC`) | © Dongsheng Cao and contributors; maintained by Martin Thoma | GPL-2.0-only |
 | `bio-rs-gpl3` (`gpl3/`, separate package) | TreeSwift 1.1 (`Tree.distance_matrix`) | © Niema Moshiri | GPL-3.0-or-later (used as GPL-3.0) |
 | `bio-rs-gpl3` (`gpl3/`, separate package) | toytree 3.0 (`ToyTree._update`) | © Deren Eaton / eaton-lab | metadata GPLv3, LICENSE.txt BSD-3-Clause; treated as GPL-3.0 |
+
+The upstream licence files are reproduced in full in [`licenses/`](licenses/) (and, for the GPL
+packages, in `gpl/LICENSE-propy3`, `gpl3/LICENSE-TreeSwift` and `gpl3/LICENSE-toytree`).
 
 Test data: `tests/data/hg17ToHg18.over.chain.gz` and `tests/data/mds42.to.mg1655.liftOver` are the
 test files distributed with pyliftover (UCSC liftOver chain data, freely redistributable).

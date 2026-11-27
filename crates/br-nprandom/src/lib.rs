@@ -1,7 +1,10 @@
-//! The NumPy ``Generator`` draws EoN uses, on top of a raw bit generator
+//! ``numpy.random.Generator`` draws on top of a raw bit generator
 //! (numpy/random/src/distributions/distributions.c, © NumPy developers, BSD-3-Clause):
-//! ``random()``, ``integers(0, n)`` (unmasked Lemire) and ``exponential(scale)``
-//! (ziggurat). The raw ``next_*`` functions come from the bit generator itself.
+//! ``random()``, ``uniform(low, high)``, ``integers(0, n)`` (unmasked Lemire) and
+//! ``exponential(scale)`` (ziggurat). The raw ``next_*`` functions come from the bit
+//! generator itself.
+
+mod ziggurat;
 
 use crate::ziggurat::{FE_DOUBLE, KE_DOUBLE, WE_DOUBLE};
 
@@ -12,12 +15,19 @@ pub trait BitSource {
     fn next_f64(&mut self) -> f64;
 }
 
-const ZIGGURAT_EXP_R: f64 = 7.6971174701310497140446280481;
+const ZIGGURAT_EXP_R: f64 = 7.697_117_470_131_05;
 
 /// ``Generator.random()``
 #[inline]
 pub fn random<B: BitSource>(b: &mut B) -> f64 {
     b.next_f64()
+}
+
+/// ``Generator.uniform(low, high)`` for finite ``high - low``: ``random_uniform(bitgen,
+/// low, high - low)``.
+#[inline]
+pub fn uniform<B: BitSource>(b: &mut B, low: f64, range: f64) -> f64 {
+    low + range * b.next_f64()
 }
 
 /// ``Generator.integers(0, n)`` for ``n >= 1`` (``random_bounded_uint64_fill`` with

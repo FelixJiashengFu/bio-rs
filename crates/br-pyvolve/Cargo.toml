@@ -1,0 +1,11 @@
+[package]
+name = "br-pyvolve"
+description = "Pyvolve's per-site state draw (Evolver._generate_prob_from_unif) on a NumPy bit generator"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-2-Clause"
+publish = false
+
+[dependencies]
+br-nprandom = { path = "../br-nprandom" }
