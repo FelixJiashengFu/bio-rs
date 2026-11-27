@@ -23,6 +23,7 @@ version = "0.1.0"
 dependencies = [
  "br-core",
  "br-dendropy",
+ "br-dnachisel",
  "br-eon",
  "br-fisher",
  "br-modlamp",
@@ -64,6 +65,10 @@ version = "0.1.0"
 dependencies = [
  "br-core",
 ]
+
+[[package]]
+name = "br-dnachisel"
+version = "0.1.0"
 
 [[package]]
 name = "br-eon"

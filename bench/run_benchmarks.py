@@ -523,13 +523,60 @@ def bench_gpl3(quick):
     return out
 
 
+def bench_dnachisel(quick):
+    try:
+        import dnachisel as dc
+    except ImportError:
+        return []
+    from bio_rs import dnachisel as bd
+
+    size = 600 if quick else 3000
+
+    def problem(scenario):
+        np.random.seed(2026)
+        random.seed(2026)
+        seq = dc.reverse_translate(dc.random_protein_sequence(size, seed=123))
+        if scenario == "match_codon_usage":
+            constraints = [dc.AvoidPattern("BsaI_site"), dc.AvoidPattern("BsmBI_site"), dc.AvoidPattern("9xA"),
+                           dc.EnforceGCContent(mini=0.35, maxi=0.65, window=50), dc.EnforceTranslation(),
+                           dc.AvoidHairpins(stem_size=20, hairpin_window=200)]
+            objectives = [dc.CodonOptimize(species="e_coli", method="match_codon_usage")]
+        elif scenario == "hairpins":
+            constraints = [dc.AvoidPattern("BsaI_site"), dc.EnforceGCContent(mini=0.3, maxi=0.7, window=50),
+                           dc.EnforceTranslation(), dc.AvoidHairpins(stem_size=20, hairpin_window=200)]
+            objectives = [dc.CodonOptimize(species="e_coli"),
+                          dc.AvoidHairpins(stem_size=12, hairpin_window=100, boost=0.3)]
+        elif scenario == "kmers":
+            constraints = [dc.EnforceTranslation(), dc.UniquifyAllKmers(10)]
+            objectives = [dc.CodonOptimize(species="e_coli")]
+        return dc.DnaOptimizationProblem(sequence=seq, constraints=constraints, objectives=objectives, logger=None)
+
+    def run(scenario, install):
+        def fn():
+            bd.install() if install else bd.uninstall()
+            p = problem(scenario)
+            p.resolve_constraints()
+            p.optimize()
+            bd.uninstall()
+        return fn
+
+    return [
+        (f"DNA Chisel optimize, {size} codons, CodonOptimize(match_codon_usage) + AvoidHairpins",
+         run("match_codon_usage", False), run("match_codon_usage", True)),
+        (f"DNA Chisel optimize, {size} codons, AvoidHairpins constraint + objective",
+         run("hairpins", False), run("hairpins", True)),
+        (f"DNA Chisel optimize, {size} codons, UniquifyAllKmers(10) constraint",
+         run("kmers", False), run("kmers", True)),
+    ]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
     args = ap.parse_args()
     rounds = 1 if args.quick else 3
     rows = []
-    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_goatools, bench_sigprofiler, bench_eon, bench_propy, bench_gpl3):
+    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_goatools, bench_sigprofiler, bench_dnachisel, bench_eon, bench_propy, bench_gpl3):
         for name, up, fast in mk(args.quick):
             tu, tf = [], []
             for _ in range(rounds):

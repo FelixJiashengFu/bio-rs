@@ -2,7 +2,7 @@
 
 `python bench/run_benchmarks.py`, Python 3.13.18, NumPy 2.5.5, Linux x86-64 cloud VM (4 vCPU), release build, 2026-11-27.
 Best of 3 interleaved rounds. Every bio-rs result was checked equal to upstream by the tests in `tests/`.
-The EoN, PyVCF3, Pyvolve, modlAMP, PhenoGraph, GOATOOLS, SigProfilerMatrixGenerator, peptides and baltic rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` / `bench_modlamp` / `bench_phenograph` / `bench_goatools` / `bench_sigprofiler` / `bench_gpl3` alone on the same machine (PhenoGraph, GOATOOLS and SigProfilerMatrixGenerator in a separate venv with scikit-learn 1.9, igraph 1.0, leidenalg 0.12, goatools 1.6.9, SciPy 1.18.1, SigProfilerMatrixGenerator 1.6.0, pandas 3.1.1; GOATOOLS on a synthetic GO-like DAG and SigProfilerMatrixGenerator on a synthetic three-chromosome genome, since the real ontology and genomes could not be downloaded here). modlAMP's own correlation and arc methods use joblib on all 4 cores; its worker pool is started before timing.
+The EoN, PyVCF3, Pyvolve, modlAMP, PhenoGraph, GOATOOLS, SigProfilerMatrixGenerator, DNA Chisel, peptides and baltic rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` / `bench_modlamp` / `bench_phenograph` / `bench_goatools` / `bench_sigprofiler` / `bench_dnachisel` / `bench_gpl3` alone on the same machine (PhenoGraph, GOATOOLS and SigProfilerMatrixGenerator in a separate venv with scikit-learn 1.9, igraph 1.0, leidenalg 0.12, goatools 1.6.9, SciPy 1.18.1, SigProfilerMatrixGenerator 1.6.0, pandas 3.1.1, DNA Chisel 3.2.16; GOATOOLS on a synthetic GO-like DAG and SigProfilerMatrixGenerator on a synthetic three-chromosome genome, since the real ontology and genomes could not be downloaded here). modlAMP's own correlation and arc methods use joblib on all 4 cores; its worker pool is started before timing.
 
 ```
 pyliftover convert_coordinate ×200000: upstream 1.1708 s, bio-rs 0.5413 s, 2.2x
@@ -29,6 +29,9 @@ GOATOOLS run_study, 400-gene study, alternative='greater': upstream 1.7504 s, bi
 GOATOOLS run_study, 20000 genes, 44550 GO IDs, 2000-gene study (two-sided): upstream 8.6236 s, bio-rs 2.0808 s, 4.1x
 GOATOOLS get_terms (population), 20000 genes: upstream 1.6867 s, bio-rs 0.8615 s, 2.0x
 SigProfilerMatrixGeneratorFunc, 10 samples, 200000 variants (SBS, DBS, ID matrices): upstream 10.6946 s, bio-rs 1.8816 s, 5.7x
+DNA Chisel optimize, 3000 codons, CodonOptimize(match_codon_usage) + AvoidHairpins: upstream 19.3004 s, bio-rs 3.1322 s, 6.2x
+DNA Chisel optimize, 3000 codons, AvoidHairpins constraint + objective: upstream 3.8725 s, bio-rs 1.6716 s, 2.3x
+DNA Chisel optimize, 3000 codons, UniquifyAllKmers(10) constraint: upstream 22.8109 s, bio-rs 10.3195 s, 2.2x
 propy3 GetALL, 500 residues (bio-rs-gpl): upstream 3.0162 s, bio-rs 0.0598 s, 50.4x
 TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3): upstream 1.1217 s, bio-rs 0.4913 s, 2.3x
 TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3): upstream 1.0520 s, bio-rs 0.0245 s, 42.9x
@@ -66,6 +69,9 @@ EoN Gillespie_SIS, 2000 nodes, tmax=5: upstream 1.8544 s, bio-rs 0.0039 s, 470.4
 | GOATOOLS run_study, 20000 genes, 44550 GO IDs, 2000-gene study (two-sided) | 8.62 s | 2.08 s | 4.1× |
 | GOATOOLS get_terms (population), 20000 genes | 1.69 s | 0.862 s | 2.0× |
 | SigProfilerMatrixGeneratorFunc, 10 samples, 200000 variants (SBS, DBS, ID matrices) | 10.7 s | 1.88 s | 5.7× |
+| DNA Chisel optimize, 3000 codons, CodonOptimize(match_codon_usage) + AvoidHairpins | 19.3 s | 3.13 s | 6.2× |
+| DNA Chisel optimize, 3000 codons, AvoidHairpins constraint + objective | 3.87 s | 1.67 s | 2.3× |
+| DNA Chisel optimize, 3000 codons, UniquifyAllKmers(10) constraint | 22.8 s | 10.3 s | 2.2× |
 | propy3 GetALL, 500 residues (bio-rs-gpl) | 3.02 s | 0.0598 s | 50.4× |
 | TreeSwift distance_matrix (dict), 2000 leaves (bio-rs-gpl3) | 1.12 s | 0.491 s | 2.3× |
 | TreeSwift distance_matrix_array (new), 2000 leaves (bio-rs-gpl3) | 1.05 s | 0.0245 s | 42.9× |

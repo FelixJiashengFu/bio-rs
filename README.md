@@ -26,8 +26,9 @@ pip install -e gpl3              # optional GPL-3.0 adapters (baltic, peptides, 
 Each module patches its upstream library in place, or offers new faster functions:
 
 ```python
-from bio_rs import dendropy, eon, goatools, modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, sigprofiler, vcfpy
+from bio_rs import dendropy, dnachisel, eon, goatools, modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, sigprofiler, vcfpy
 dendropy.install()      # DendroPy SES-MPD/MNTD null models run in Rust
+dnachisel.install()     # DNA Chisel codon-usage matching, hairpin scan and k-mer sets in Rust
 eon.install()           # EoN.Gillespie_SIR / Gillespie_SIS run in Rust
 goatools.install()      # GOATOOLS classic enrichment: Fisher tests planned in Rust, get_terms in Rust
 modlamp.install()       # modlAMP auto/cross-correlation, arc and pI descriptors in Rust
@@ -81,6 +82,9 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 | | `run_study`, 400-gene study, `alternative="greater"` | 1.75 s | 1.20 s | 1.5× |
 | | `get_terms`, 20,000-gene population (run when a study object is created) | 1.69 s | 0.86 s | 2.0× |
 | SigProfilerMatrixGenerator 1.6.0 | `SigProfilerMatrixGeneratorFunc`, 10 samples, 200,000 variants (SBS, DBS, ID matrices) | 10.7 s | 1.88 s | 5.7× |
+| DNA Chisel 3.2.16 | `resolve_constraints()` + `optimize()`, 3,000 codons, `CodonOptimize(method="match_codon_usage")` | 19.3 s | 3.13 s | 6.2× |
+| | same, 3,000 codons, `AvoidHairpins` as constraint and objective | 3.87 s | 1.67 s | 2.3× |
+| | same, 3,000 codons, `UniquifyAllKmers(10)` constraint | 22.8 s | 10.3 s | 2.2× |
 | EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
 | | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
 | propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
@@ -229,6 +233,28 @@ Notes · 说明
   标签做字典查找的计数表（标签不存在时与 pandas 在同一位置抛 `KeyError`，所以跳过的突变也相同），上游返回或
   抛错时再按样本列一次写回原 DataFrame。矩阵和所有输出文件完全一致（`seqInfo`、`chrom_based`、`tsb_stat`
   都验证过）。这是纯 Python：瓶颈是 pandas 的标量访问，而不是计算。
+- **DNA Chisel**: `CodonOptimize(method="match_codon_usage")` is evaluated on the whole window for
+  every candidate variant, because the objective cannot be localised, and each evaluation counts
+  codons, compares frequencies and builds a `Location` for every over-represented codon with
+  Python dicts and lists. `AvoidHairpins` slices and searches two strings at every position, and
+  `UniquifyAllKmers.localized` extracts every k-mer outside the window being changed. Those loops
+  run in Rust, with the same float operations in the same order, so scores are the same floats
+  (the `int` 0 where upstream keeps it) and locations hold the same `numpy.int64` values. While
+  the optimisers only need scores, a plain codon-usage objective is scored without building its
+  locations, but upstream's `np.random.shuffle` of that list is still made on a list of the same
+  length, so the global NumPy random state advances identically. Optimised sequences, every
+  evaluation's score, message and locations, and the random state after a run are identical;
+  subclasses, patched methods, non-ASCII or non-`str` sequences and tables holding anything but
+  plain `float`/`int` run upstream's code, and the upstream version is checked by fingerprinting
+  the syntax trees of the functions being reproduced (3.2.12 – 3.2.16 so far).
+  DNA Chisel：`CodonOptimize(method="match_codon_usage")` 这个目标无法局部化，每个候选变体都要在整个窗口上
+  重新评估，而每次评估都用 Python 的字典和列表统计密码子、比较频率，并为每个过度使用的密码子建一个 `Location`。
+  `AvoidHairpins` 在每个位置切片并搜索两条字符串，`UniquifyAllKmers.localized` 则把改动窗口以外的所有 k-mer
+  都取一遍。这些循环改在 Rust 里按同样顺序做同样的浮点运算，因此分数是同样的浮点数（上游保持整数 0 的地方也一样），
+  位置里仍是同样的 `numpy.int64`。优化器只需要分数时，纯密码子使用目标不再构建位置列表，但上游对该列表的
+  `np.random.shuffle` 仍按同样长度调用，所以 NumPy 全局随机状态的推进完全一致。优化后的序列、每项评估的分数、
+  说明文字和位置，以及运行结束后的随机数状态都逐位一致；子类、被改过的方法、非 ASCII 或非 `str` 序列，
+  以及含非普通 `float`/`int` 的密码子表都走上游代码，上游版本通过被复现函数的语法树指纹确认（目前 3.2.12 – 3.2.16）。
 - **EoN** (Epidemics on Networks): `Gillespie_SIR` and `Gillespie_SIS` pick the next event
   with `rng.choice(list)`, which converts the whole list of infected nodes or
   infected→susceptible links to an array on every event, so runs are quadratic. The Rust loop
@@ -300,6 +326,14 @@ for bit is not realistic, so it is left to its own `n_cpus` parallelism. Scanora
 nearest-neighbour matches back to datasets with `intervaltree`; replacing that with
 `numpy.searchsorted` gives identical tables but only makes `integrate` 1.17× faster, since the
 rest is annoy's C++ search driven row by row, scikit-learn and NumPy, so it was left alone.
+From batch 4 (synthetic biology), pydna assembles with the C extension `pydivsufsort` and
+Biopython regexes (a 5-fragment assembly in 0.06 s), DnaCauldron simulates its assemblies in
+0.06 s on top of Biopython and networkx, GeneBlocks' `DiffBlocks` and `CommonBlocks` call the
+external NCBI BLAST program, and GoldenHinges needs the Numberjack C++ solver. genedom is a thin
+wrapper that runs DNA Chisel and then renders PDF reports (its own time is in weasyprint,
+tinycss2 and fontTools), so it inherits the DNA Chisel speed-up; saboteurs spends its time in
+SciPy's L-BFGS-B and scikit-learn, and its logical analysis takes 4 ms for 600 groups.
+
 一些 A 级库实测后决定不做：pyfaidx、screed、PhyKIT 已经够快；gfapy 的时间主要花在靠动态 `__getattribute__` 取字段
 的行对象上，Rust 解析也绕不开创建这些对象。modlAMP 其余描述符 3000 条肽段都在 0.1 秒左右或更少，`calculate_profile`
 的时间花在每条肽段一次的 `scipy.stats.linregress` 上。ETE 4 的树操作已是 Cython（2 万叶 Newick 解析 0.08 秒），
@@ -309,6 +343,11 @@ Palantir 1.4 已向量化，CellTypist 在 scikit-learn/numba/scanpy，gffpandas
 SciPy 的 L-BFGS-B、LAPACK 和特殊函数上，无法逐位复现，交给它自己的 `n_cpus` 并行。Scanorama 用 `intervaltree`
 把近邻匹配映射回数据集，换成 `numpy.searchsorted` 结果相同，但 `integrate` 只快 1.17×，其余时间在逐行调用的
 annoy（C++）、scikit-learn 和 NumPy 上，因此不做。
+第 4 批（合成生物学）中：pydna 的组装用 C 扩展 `pydivsufsort` 和 Biopython 正则（5 片段组装 0.06 秒），
+DnaCauldron 的组装模拟 0.06 秒、底层是 Biopython 和 networkx，GeneBlocks 的 `DiffBlocks`/`CommonBlocks`
+要调用外部的 NCBI BLAST 程序，GoldenHinges 依赖 Numberjack 这个 C++ 求解器，都不做。genedom 只是先跑
+DNA Chisel 再渲染 PDF 报告的薄封装（自身时间在 weasyprint、tinycss2、fontTools 里），自动享受 DNA Chisel 的加速；
+saboteurs 的时间在 SciPy 的 L-BFGS-B 和 scikit-learn 上，逻辑分析 600 组只要 4 ms。
 
 334 个库中：16 个已含 Rust，71 个核心已编译，92 个是时间花在外部程序或已编译依赖上的流程/框架，
 40 个是深度学习/GPU，71 个是网络接口、工作流、可视化或薄封装，重写它们不会更快。44 个 A 级库分批实测、
@@ -327,7 +366,7 @@ annoy（C++）、scikit-learn 和 NumPy 上，因此不做。
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph goatools SigProfilerMatrixGenerator EoN propy3 baltic peptides toytree treeswift
+pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph goatools SigProfilerMatrixGenerator dnachisel EoN propy3 baltic peptides toytree treeswift
 python -m pytest tests
 ```
 

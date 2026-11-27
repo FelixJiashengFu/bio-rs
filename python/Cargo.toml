@@ -27,3 +27,4 @@ br-pyvolve = { path = "../crates/br-pyvolve" }
 br-modlamp = { path = "../crates/br-modlamp" }
 br-phenograph = { path = "../crates/br-phenograph" }
 br-fisher = { path = "../crates/br-fisher" }
+br-dnachisel = { path = "../crates/br-dnachisel" }

@@ -16,6 +16,7 @@ mod modlamp;
 mod phenograph;
 mod fisher;
 mod goatools;
+mod dnachisel;
 mod par;
 
 #[pymodule]
@@ -36,5 +37,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     phenograph::register(m)?;
     fisher::register(m)?;
     goatools::register(m)?;
+    dnachisel::register(m)?;
     Ok(())
 }
