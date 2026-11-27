@@ -26,7 +26,7 @@ pip install -e gpl3              # optional GPL-3.0 adapters (baltic, peptides, 
 Each module patches its upstream library in place, or offers new faster functions:
 
 ```python
-from bio_rs import dendropy, eon, goatools, modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, vcfpy
+from bio_rs import dendropy, eon, goatools, modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, sigprofiler, vcfpy
 dendropy.install()      # DendroPy SES-MPD/MNTD null models run in Rust
 eon.install()           # EoN.Gillespie_SIR / Gillespie_SIS run in Rust
 goatools.install()      # GOATOOLS classic enrichment: Fisher tests planned in Rust, get_terms in Rust
@@ -37,6 +37,7 @@ phenograph.install()    # PhenoGraph builds its Jaccard kNN graph in Rust
 pyliftover.install()    # pyliftover.LiftOver.convert_coordinate uses a Rust index
 pyvcf.install()         # PyVCF3 (import vcf) parses the sample columns in Rust
 pyvolve.install()       # pyvolve.Evolver evolves sites along each branch in Rust
+sigprofiler.install()   # SigProfilerMatrixGenerator counts mutations without pandas .at
 vcfpy.install()         # vcfpy.Reader parses the sample columns in Rust
 taxa, D = dendropy.patristic_matrix(tree)   # new: dense patristic distance matrix
 
@@ -79,6 +80,7 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 | | `run_study`, 2,000-gene study | 8.62 s | 2.08 s | 4.1× |
 | | `run_study`, 400-gene study, `alternative="greater"` | 1.75 s | 1.20 s | 1.5× |
 | | `get_terms`, 20,000-gene population (run when a study object is created) | 1.69 s | 0.86 s | 2.0× |
+| SigProfilerMatrixGenerator 1.6.0 | `SigProfilerMatrixGeneratorFunc`, 10 samples, 200,000 variants (SBS, DBS, ID matrices) | 10.7 s | 1.88 s | 5.7× |
 | EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
 | | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
 | propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
@@ -214,6 +216,19 @@ Notes · 说明
   `pmf(a) < 1e-290` 的表交还 `fisher_exact`。快速路径会确认使用的是 GOATOOLS 自带的 `FisherScipyStats`，
   且 SciPy 源码与验证过的版本（1.11–1.18，按源码指纹；在 1.14、1.16、1.18 上跑过测试）一致，并在首次使用时自检。
   `get_terms` 以同样顺序构建同样的集合，只是每个 GO ID 只查一次。`elim` 算法、其他 p 值函数和非常规输入仍走 GOATOOLS。
+- **SigProfilerMatrixGenerator**: every SNV, DBS and indel is classified in Python and recorded
+  with `matrix.at[mutation_type, sample] += 1` on a pandas DataFrame, and those scalar `.at`
+  reads and writes were most of the run. The patch leaves upstream's classification code as it is
+  and only hands it count tables whose `.at` is a dict lookup on the same labels (a missing label
+  raises `KeyError` exactly where pandas does, so the same mutations are skipped); the counts are
+  written back into the original DataFrames, one assignment per sample, when upstream returns or
+  raises. Matrices and every output file are identical (checked with `seqInfo`, `chrom_based` and
+  `tsb_stat`). This is pure Python: the cost was pandas' scalar access, not arithmetic.
+  SigProfilerMatrixGenerator：每个 SNV、DBS 和 indel 在 Python 里分类后，用 `matrix.at[类型, 样本] += 1`
+  记到 pandas DataFrame 上，这些标量 `.at` 读写占了大部分时间。补丁不改上游的分类代码，只给它换上以同样
+  标签做字典查找的计数表（标签不存在时与 pandas 在同一位置抛 `KeyError`，所以跳过的突变也相同），上游返回或
+  抛错时再按样本列一次写回原 DataFrame。矩阵和所有输出文件完全一致（`seqInfo`、`chrom_based`、`tsb_stat`
+  都验证过）。这是纯 Python：瓶颈是 pandas 的标量访问，而不是计算。
 - **EoN** (Epidemics on Networks): `Gillespie_SIR` and `Gillespie_SIS` pick the next event
   with `rng.choice(list)`, which converts the whole list of infected nodes or
   infected→susceptible links to an array on every event, so runs are quadratic. The Rust loop
@@ -281,14 +296,19 @@ From batch 3 (single-cell and statistics), Scrublet and BBKNN spend their time i
 neighbour search, Palantir 1.4 is already vectorised (5,000 cells in 1.2 s), CellTypist in
 scikit-learn, numba and scanpy, and gffpandas in pandas (200,000 GFF lines in 0.2 s). PyDESeq2
 spends about 6 ms per gene in SciPy's L-BFGS-B, LAPACK and special functions; matching those bit
-for bit is not realistic, so it is left to its own `n_cpus` parallelism.
+for bit is not realistic, so it is left to its own `n_cpus` parallelism. Scanorama maps its
+nearest-neighbour matches back to datasets with `intervaltree`; replacing that with
+`numpy.searchsorted` gives identical tables but only makes `integrate` 1.17× faster, since the
+rest is annoy's C++ search driven row by row, scikit-learn and NumPy, so it was left alone.
 一些 A 级库实测后决定不做：pyfaidx、screed、PhyKIT 已经够快；gfapy 的时间主要花在靠动态 `__getattribute__` 取字段
 的行对象上，Rust 解析也绕不开创建这些对象。modlAMP 其余描述符 3000 条肽段都在 0.1 秒左右或更少，`calculate_profile`
 的时间花在每条肽段一次的 `scipy.stats.linregress` 上。ETE 4 的树操作已是 Cython（2 万叶 Newick 解析 0.08 秒），
 ETE 3 在 Python 3.13 上已无法导入；CAI 1.0.3 用新版 setuptools 装不上，每个基因约 0.3 ms，大部分是 scipy `gmean`
 包装层开销，逐位一致的替换需要复现 NumPy 的 SIMD `log`/`exp`，因此都不做。第 3 批中，Scrublet 和 BBKNN 的时间在 annoy（C++）近邻搜索，
 Palantir 1.4 已向量化，CellTypist 在 scikit-learn/numba/scanpy，gffpandas 在 pandas；PyDESeq2 每个基因约 6 ms 花在
-SciPy 的 L-BFGS-B、LAPACK 和特殊函数上，无法逐位复现，交给它自己的 `n_cpus` 并行。
+SciPy 的 L-BFGS-B、LAPACK 和特殊函数上，无法逐位复现，交给它自己的 `n_cpus` 并行。Scanorama 用 `intervaltree`
+把近邻匹配映射回数据集，换成 `numpy.searchsorted` 结果相同，但 `integrate` 只快 1.17×，其余时间在逐行调用的
+annoy（C++）、scikit-learn 和 NumPy 上，因此不做。
 
 334 个库中：16 个已含 Rust，71 个核心已编译，92 个是时间花在外部程序或已编译依赖上的流程/框架，
 40 个是深度学习/GPU，71 个是网络接口、工作流、可视化或薄封装，重写它们不会更快。44 个 A 级库分批实测、
@@ -307,7 +327,7 @@ SciPy 的 L-BFGS-B、LAPACK 和特殊函数上，无法逐位复现，交给它�
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph goatools EoN propy3 baltic peptides toytree treeswift
+pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph goatools SigProfilerMatrixGenerator EoN propy3 baltic peptides toytree treeswift
 python -m pytest tests
 ```
 

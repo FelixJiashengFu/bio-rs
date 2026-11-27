@@ -332,6 +332,85 @@ def bench_goatools(quick):
     return out
 
 
+def bench_sigprofiler(quick):
+    try:
+        from SigProfilerMatrixGenerator.scripts import SigProfilerMatrixGeneratorFunc as matgen
+        from SigProfilerMatrixGenerator.scripts import reference_genome_manager as rgm
+        from SigProfilerMatrixGenerator.scripts import save_tsb_192
+    except ImportError:
+        return []
+    import atexit
+    import contextlib
+    import hashlib
+    import pathlib
+    import random
+    import shutil
+    import tempfile
+
+    from bio_rs import sigprofiler as bs
+    L, n_samples, n_mut = (1_000_000, 4, 10_000) if quick else (4_000_000, 10, 20_000)
+    root = pathlib.Path(tempfile.mkdtemp(prefix="bio-rs-spm-"))
+    atexit.register(shutil.rmtree, root, True)
+    rnd = random.Random(0)
+    strings = root / "chrom_string" / "biorsbench"
+    strings.mkdir(parents=True)
+    seqs = {}
+    for c in ("1", "2", "3"):
+        seqs[c] = "N" * 5000 + "".join(rnd.choices("ACGT", weights=[3, 2, 2, 3], k=L - 10000)) + "N" * 5000
+        (strings / f"{c}.txt").write_text(seqs[c])
+    tx = root / "tx"
+    tx.mkdir()
+    rows = ["Gene stable ID\tTranscript stable ID\tChromosome/scaffold name\tStrand\tTranscript start (bp)\tTranscript end (bp)"]
+    for c in seqs:
+        for g in range(150):
+            st = rnd.randint(10_000, L - 120_000)
+            rows.append(f"G{c}{g}\tT{c}{g}\t{c}\t{rnd.choice(['1', '-1'])}\t{st}\t{st + rnd.randint(2000, 100_000)}")
+    (tx / "t.txt").write_text("\n".join(rows) + "\n")
+    tsb = root / "tsb" / "biorsbench"
+    with contextlib.redirect_stdout(io.StringIO()):
+        save_tsb_192.save_tsb(str(strings) + "/", str(tx) + "/", str(tsb) + "/")
+    rgm.CHECKSUMS["biorsbench"] = {p.stem: hashlib.md5(p.read_bytes()).hexdigest() for p in tsb.glob("*.txt")}
+    vcf = root / "vcf"
+    vcf.mkdir()
+    for k in range(n_samples):
+        out = []
+        for _ in range(n_mut):
+            c = rnd.choice("123")
+            p = rnd.randint(6000, L - 6000)
+            ref = seqs[c][p - 1]
+            r = rnd.random()
+            if r < 0.9:
+                out.append((c, p, ref, rnd.choice([b for b in "ACGT" if b != ref])))
+            elif r < 0.93:
+                ref2 = seqs[c][p - 1:p + 1]
+                out.append((c, p, ref2, "".join(rnd.choice([b for b in "ACGT" if b != x]) for x in ref2)))
+            elif r < 0.97:
+                out.append((c, p, seqs[c][p - 1:p + rnd.randint(1, 6)], ref))
+            else:
+                out.append((c, p, ref, ref + "".join(rnd.choices("ACGT", k=rnd.randint(1, 5)))))
+        out.sort(key=lambda t: (t[0], t[1]))
+        with open(vcf / f"S{k:02d}.vcf", "w") as f:
+            f.write("##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n")
+            f.writelines(f"{c}\t{p}\t.\t{ref}\t{alt}\t.\tPASS\t.\n" for c, p, ref, alt in out)
+
+    def run(patched):
+        def f():
+            d = root / "run"
+            shutil.rmtree(d, ignore_errors=True)
+            shutil.copytree(vcf, d)
+            (bs.install if patched else bs.uninstall)()
+            try:
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    return matgen.SigProfilerMatrixGeneratorFunc("bench", "biorsbench", str(d) + "/", plot=False,
+                                                                 seqInfo=False, volume=str(root))
+            finally:
+                bs.uninstall()
+        return f
+    total = n_samples * n_mut
+    return [(f"SigProfilerMatrixGeneratorFunc, {n_samples} samples, {total} variants (SBS, DBS, ID matrices)",
+             run(False), run(True))]
+
+
 def bench_eon(quick):
     import EoN
     import networkx as nx
@@ -450,7 +529,7 @@ def main():
     args = ap.parse_args()
     rounds = 1 if args.quick else 3
     rows = []
-    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_goatools, bench_eon, bench_propy, bench_gpl3):
+    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_goatools, bench_sigprofiler, bench_eon, bench_propy, bench_gpl3):
         for name, up, fast in mk(args.quick):
             tu, tf = [], []
             for _ in range(rounds):
