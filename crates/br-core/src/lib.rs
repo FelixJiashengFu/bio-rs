@@ -24,6 +24,57 @@ pub fn py_sum(xs: impl IntoIterator<Item = f64>, compensated: bool) -> f64 {
     s
 }
 
+/// `numpy.sum` of a contiguous float64 array: `0.0 +` NumPy's pairwise summation
+/// (`pairwise_sum` in numpy/_core/src/umath/loops_utils.h.src, © NumPy Developers,
+/// BSD-3-Clause): plain loop below 8 values, 8 accumulators up to 128, halves above.
+pub fn numpy_sum(a: &[f64]) -> f64 {
+    0.0 + pairwise(a)
+}
+
+fn pairwise(a: &[f64]) -> f64 {
+    let n = a.len();
+    if n < 8 {
+        let mut res = 0.0;
+        for &x in a {
+            res += x;
+        }
+        res
+    } else if n <= 128 {
+        let mut r = [a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]];
+        let mut i = 8;
+        while i < n - n % 8 {
+            for (j, rj) in r.iter_mut().enumerate() {
+                *rj += a[i + j];
+            }
+            i += 8;
+        }
+        let mut res = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]));
+        while i < n {
+            res += a[i];
+            i += 1;
+        }
+        res
+    } else {
+        let mut n2 = n / 2;
+        n2 -= n2 % 8;
+        pairwise(&a[..n2]) + pairwise(&a[n2..])
+    }
+}
+
+/// For each row `t` of the row-major `k × m` table `luts`:
+/// `numpy.sum(luts[t][codes]) / divisor`. Every code must be `< m`.
+pub fn table_means(codes: &[u8], luts: &[f64], m: usize, divisor: f64) -> Vec<f64> {
+    let mut buf = vec![0.0; codes.len()];
+    luts.chunks_exact(m)
+        .map(|lut| {
+            for (b, &c) in buf.iter_mut().zip(codes) {
+                *b = lut[c as usize];
+            }
+            numpy_sum(&buf) / divisor
+        })
+        .collect()
+}
+
 /// For each lag `k`: `sum(table[codes[i]][codes[i + k]] for i in range(len - k)) / (len - k)`,
 /// summed like CPython's `sum()`. `table` is row-major `m × m`; every code must be `< m` and
 /// every lag in `1..len`.

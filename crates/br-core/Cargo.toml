@@ -1,8 +1,8 @@
 [package]
 name = "br-core"
-description = "Shared numerics for bio-rs: CPython-exact summation and lagged table sums"
+description = "Shared numerics for bio-rs: CPython- and NumPy-exact summation, table means and lagged table sums"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
-license = "MIT OR Apache-2.0"
+license = "(MIT OR Apache-2.0) AND BSD-3-Clause AND PSF-2.0"
 publish = false

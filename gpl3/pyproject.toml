@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "bio-rs-gpl3"
 version = "0.1.0"
-description = "GPL-3.0 bio-rs adapters (TreeSwift, toytree) on top of the bio-rs Rust kernels"
+description = "GPL-3.0 bio-rs adapters (peptides, TreeSwift, toytree) on top of the bio-rs Rust kernels"
 readme = "README.md"
 license = "GPL-3.0-only"
 license-files = ["LICENSE", "LICENSE-*"]

@@ -7,7 +7,7 @@ name = "bio-rs"
 version = "0.1.0"
 description = "Rust (PyO3) acceleration for the Python biology stack"
 readme = "README.md"
-license = "MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND BSD-2-Clause-Patent"
+license = "MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND BSD-2-Clause-Patent AND PSF-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE", "THIRD_PARTY_NOTICES.md", "licenses/*"]
 authors = [{ name = "Fe (@FelixJiashengFu)" }]
 requires-python = ">=3.10"

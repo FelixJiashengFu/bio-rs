@@ -15,12 +15,15 @@ licence of the code it ports; the original copyright notices are reproduced here
 | `br-pyvolve`, `bio_rs.pyvolve` | Pyvolve 1.1.0 (`Evolver._evolve_branch`, `_generate_prob_from_unif`) | © 2015 Stephanie J. Spielman | BSD-2-Clause |
 | `br-nprandom` | NumPy random distributions (`random_bounded_uint64`, `random_standard_exponential`, `random_uniform`, ziggurat tables) | © 2005–2017 NumPy Developers; the ziggurat method is derived from Julia, © 2009–2019 Jeff Bezanson, Stefan Karpinski, Viral B. Shah and contributors | BSD-3-Clause AND MIT |
 | `br-core` | CPython `sum()` float compensation (`Python/bltinmodule.c`) | © Python Software Foundation | PSF-2.0 |
+| `br-core` (`numpy_sum`) | NumPy pairwise summation (`pairwise_sum`, `numpy/_core/src/umath/loops_utils.h.src`) | © 2005–2025 NumPy Developers | BSD-3-Clause |
 | `bio-rs-gpl` (`gpl/`, separate package) | propy3 2.0.1 (`PseudoAAC`) | © Dongsheng Cao and contributors; maintained by Martin Thoma | GPL-2.0-only |
 | `bio-rs-gpl3` (`gpl3/`, separate package) | TreeSwift 1.1 (`Tree.distance_matrix`) | © Niema Moshiri | GPL-3.0-or-later (used as GPL-3.0) |
+| `bio-rs-gpl3` (`gpl3/`, separate package) | peptides 0.5.0 (`Peptide.descriptors`, `profile` and the 17 descriptor families) | © Martin Larralde | metadata carries the GPL-3.0 text, classifier says MIT; treated as GPL-3.0 |
 | `bio-rs-gpl3` (`gpl3/`, separate package) | toytree 3.0 (`ToyTree._update`) | © Deren Eaton / eaton-lab | metadata GPLv3, LICENSE.txt BSD-3-Clause; treated as GPL-3.0 |
 
 The upstream licence files are reproduced in full in [`licenses/`](licenses/) (and, for the GPL
-packages, in `gpl/LICENSE-propy3`, `gpl3/LICENSE-TreeSwift` and `gpl3/LICENSE-toytree`).
+packages, in `gpl/LICENSE-propy3`, `gpl3/LICENSE-TreeSwift`, `gpl3/LICENSE-toytree` and
+`gpl3/LICENSE-peptides`).
 
 Test data: `tests/data/hg17ToHg18.over.chain.gz` and `tests/data/mds42.to.mg1655.liftOver` are the
 test files distributed with pyliftover (UCSC liftOver chain data, freely redistributable).

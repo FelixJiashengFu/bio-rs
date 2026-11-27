@@ -260,6 +260,27 @@ def bench_gpl3(quick):
         finally:
             btt.uninstall()
     out.append((f"toytree.tree (parse), {n} tips (bio-rs-gpl3)", lambda: toytree.tree(s), fast))
+    try:
+        import peptides
+
+        from bio_rs_gpl3 import peptides as bpp
+    except ImportError:
+        return out
+    rnd = random.Random(0)
+    k = 30 if quick else 300
+    seqs = ["".join(rnd.choice("ACDEFGHIKLMNPQRSTVWY") for _ in range(300)) for _ in range(k)]
+
+    def desc():
+        for q in seqs:
+            peptides.Peptide(q).descriptors()
+
+    def desc_fast():
+        bpp.install()
+        try:
+            desc()
+        finally:
+            bpp.uninstall()
+    out.append((f"peptides descriptors(), {k} peptides x 300 aa (bio-rs-gpl3)", desc, desc_fast))
     return out
 
 

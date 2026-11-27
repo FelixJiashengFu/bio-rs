@@ -20,7 +20,7 @@ Rust。每个移植都在同样的输入上与上游库逐一比对，要求结�
 pip install maturin
 maturin develop --release        # from the repository root · 在仓库根目录运行
 pip install -e gpl               # optional GPL-2.0 adapters (propy3) · 可选的 GPL 适配层
-pip install -e gpl3              # optional GPL-3.0 adapters (TreeSwift, toytree)
+pip install -e gpl3              # optional GPL-3.0 adapters (peptides, TreeSwift, toytree)
 ```
 
 Each module patches its upstream library in place, or offers new faster functions:
@@ -37,7 +37,8 @@ pyvolve.install()       # pyvolve.Evolver evolves sites along each branch in Rus
 vcfpy.install()         # vcfpy.Reader parses the sample columns in Rust
 taxa, D = dendropy.patristic_matrix(tree)   # new: dense patristic distance matrix
 
-from bio_rs_gpl3 import toytree, treeswift    # GPL-3.0 package
+from bio_rs_gpl3 import peptides, toytree, treeswift    # GPL-3.0 package
+peptides.install()      # Peptide.descriptors() and its 17 descriptor families via Rust
 toytree.install()       # linear-time ToyTree._update (parsing big trees was quadratic)
 leaves, D = treeswift.distance_matrix_array(tree)
 ```
@@ -67,6 +68,7 @@ Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Py
 | EoN 2.0 | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.027 s | 470× |
 | | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | 470× |
 | propy3 2.0.1 (GPL-2.0, `bio-rs-gpl`) | `GetALL`, 500-residue protein | 3.02 s | 0.060 s | 50× |
+| peptides 0.5 (GPL-3.0, `bio-rs-gpl3`) | `Peptide.descriptors()`, 300 peptides × 300 aa | 0.95 s | 0.024 s | 40× |
 | toytree 3.0 (GPL-3.0, `bio-rs-gpl3`) | `toytree.tree(newick)`, 20,000 tips | 63.2 s | 0.49 s | 128× |
 | TreeSwift 1.1 (GPL-3.0, `bio-rs-gpl3`) | `distance_matrix()` dict, 2,000 leaves | 1.12 s | 0.49 s | 2.3× |
 | | `distance_matrix_array` (new), 2,000 leaves | 1.05 s | 0.025 s | 43× |
@@ -149,6 +151,14 @@ Notes · 说明
   EoN 的列表，并直接从你的 NumPy `Generator` 的位生成器按 NumPy 的算法取随机数，所以事件时间、计数和
   之后的随机数状态都完全一致；首次使用时会对四种 NumPy 位生成器做自检。带权重和 `return_full_data=True`
   的情况仍走 EoN。
+- **peptides**: `descriptors()` builds a look-up table per scale (102 scales in 17 families),
+  maps the sequence with `numpy.take` and averages it with `numpy.sum`. One Rust call averages
+  all 102 scales, summing in NumPy's own pairwise order, so every value is the same
+  `numpy.float64` bit for bit; the 17 family methods (`z_scales()`, ...) are patched the same
+  way. Tables edited after import go to peptides' own code.
+  peptides：`descriptors()` 对 102 个标度逐个建查找表、`numpy.take` 再 `numpy.sum` 求平均。现在一次 Rust
+  调用算完全部 102 个，按 NumPy 自己的两两求和顺序相加，每个值都是逐位相同的 `numpy.float64`；
+  17 个分族方法（`z_scales()` 等）同样替换。导入后若修改了表，会交还 peptides 自己计算。
 - **toytree**: no Rust needed. `ToyTree._update` keys a dict by `Node`, whose hash is
   `hash(repr(node))`, and every unnumbered internal node has the same repr, so the dict
   degrades to a list and parsing is quadratic. Keying by `id(node)` is the same mapping, so all
@@ -194,13 +204,13 @@ the same objects, so it was left alone.
 ## Testing · 测试
 
 ```bash
-pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve EoN propy3 toytree treeswift
+pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve EoN propy3 peptides toytree treeswift
 python -m pytest tests
 ```
 
 ## Licence · 许可
 
-The main wheel is `MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause-Patent` (each crate
+The main wheel is `MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND BSD-2-Clause-Patent AND PSF-2.0` (each crate
 states its own licence; ported code keeps its upstream copyright, see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). `bio-rs-gpl` is GPL-2.0-only and
 `bio-rs-gpl3` is GPL-3.0-only. Contributors: [CONTRIBUTORS.md](CONTRIBUTORS.md).
