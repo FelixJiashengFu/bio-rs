@@ -228,9 +228,15 @@ fields are resolved through a dynamic `__getattribute__`; a Rust parser would st
 the same objects, so it was left alone.
 modlAMP's other descriptors take 0.1 s or less for 3,000 peptides, except `calculate_profile`, whose
 time goes to one `scipy.stats.linregress` call per peptide.
+ETE 4 already does its tree work in Cython (a 20,000-tip Newick parses in 0.08 s), and ETE 3 no
+longer imports on Python 3.13. CAI 1.0.3 no longer installs with current setuptools; it spends
+about 0.3 ms per gene, three quarters of it in the `scipy.stats.mstats.gmean` wrapper, and an
+exact replacement would have to reproduce NumPy's SIMD `log`/`exp`.
 一些 A 级库实测后决定不做：pyfaidx、screed、PhyKIT 已经够快；gfapy 的时间主要花在靠动态 `__getattribute__` 取字段
 的行对象上，Rust 解析也绕不开创建这些对象。modlAMP 其余描述符 3000 条肽段都在 0.1 秒左右或更少，`calculate_profile`
-的时间花在每条肽段一次的 `scipy.stats.linregress` 上。
+的时间花在每条肽段一次的 `scipy.stats.linregress` 上。ETE 4 的树操作已是 Cython（2 万叶 Newick 解析 0.08 秒），
+ETE 3 在 Python 3.13 上已无法导入；CAI 1.0.3 用新版 setuptools 装不上，每个基因约 0.3 ms，大部分是 scipy `gmean`
+包装层开销，逐位一致的替换需要复现 NumPy 的 SIMD `log`/`exp`，因此都不做。
 
 334 个库中：16 个已含 Rust，71 个核心已编译，92 个是时间花在外部程序或已编译依赖上的流程/框架，
 40 个是深度学习/GPU，71 个是网络接口、工作流、可视化或薄封装，重写它们不会更快。44 个 A 级库分批实测、
