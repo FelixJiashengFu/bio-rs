@@ -1,0 +1,11 @@
+[package]
+name = "br-obonet"
+description = "obonet's OBO tag-line regular expression and stanza splitting, reproducing Python re semantics"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-2-Clause-Patent"
+publish = false
+
+[dependencies]
+fancy-regex = "0.14"

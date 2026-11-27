@@ -16,3 +16,4 @@ numpy = "0.30"
 rayon.workspace = true
 br-pyliftover = { path = "../crates/br-pyliftover" }
 br-dendropy = { path = "../crates/br-dendropy" }
+br-obonet = { path = "../crates/br-obonet" }
