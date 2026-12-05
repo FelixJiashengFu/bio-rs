@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="bio-rs">
+  <title>bio-rs</title>
+  <defs>
+    <linearGradient id="bio-tile" x1="0" y1="0" x2="0.18" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="55%" stop-color="#0b4f4a"/>
+      <stop offset="100%" stop-color="#042f2e"/>
+    </linearGradient>
+    <radialGradient id="rust-glow" cx="0.78" cy="0.22" r="0.66">
+      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.30"/>
+      <stop offset="55%" stop-color="#ea580c" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#042f2e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="strand-mint" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#99f6e4"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <linearGradient id="accel-arc" x1="244" y1="748" x2="770" y2="285" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ea580c"/>
+      <stop offset="55%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#fdba74"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded squircle tile matching bio-rs Bio-Emerald + Rust-Copper palette -->
+  <rect x="48" y="48" width="928" height="928" rx="212" fill="url(#bio-tile)"/>
+  <rect x="48" y="48" width="928" height="928" rx="212" fill="url(#rust-glow)"/>
+  <rect x="52" y="52" width="920" height="920" rx="208" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="4"/>
+
+  <!-- Subtle dark orbital track behind helix -->
+  <circle cx="512" cy="512" r="316" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="14" stroke-dasharray="18 22"/>
+
+  <!-- Tilted DNA Double Helix (rotated +24 deg around center 512, 512) -->
+  <g transform="translate(492 522) rotate(24)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Base-pair rungs inside upper and lower lobes -->
+    <g stroke="#ccfbf1" stroke-opacity="0.78" stroke-width="24">
+      <line x1="-68" y1="-152" x2="68" y2="-152"/>
+      <line x1="-96" y1="-102" x2="96" y2="-102"/>
+      <line x1="-68" y1="-52"  x2="68" y2="-52"/>
+      <line x1="-68" y1="52"   x2="68" y2="52"/>
+      <line x1="-96" y1="102"  x2="96" y2="102"/>
+      <line x1="-68" y1="152"  x2="68" y2="152"/>
+    </g>
+
+    <!-- Back strand (mint) -->
+    <path d="M 80 -238 C 122 -140, 122 -64, 0 0 C -122 64, -122 140, -80 238"
+          fill="none" stroke="url(#strand-mint)" stroke-width="40"/>
+
+    <!-- Gap mask at center crossing so front strand reads cleanly over back strand -->
+    <path d="M -80 -238 C -122 -140, -122 -64, 0 0 C 122 64, 122 140, 80 238"
+          fill="none" stroke="#094540" stroke-width="64"/>
+
+    <!-- Front strand (warm paper white) -->
+    <path d="M -80 -238 C -122 -140, -122 -64, 0 0 C 122 64, 122 140, 80 238"
+          fill="none" stroke="#f8fafc" stroke-width="40"/>
+  </g>
+
+  <!-- Rust-copper kinetic acceleration orbital arc + chevron arrow -->
+  <path d="M 244 748 A 340 340 0 0 0 778 278"
+        fill="none" stroke="url(#accel-arc)" stroke-width="34" stroke-linecap="round"/>
+  <polygon points="824,230 732,262 794,322" fill="#fdba74"/>
+  <!-- Accent precision node on upper-left orbit -->
+  <circle cx="268" cy="284" r="38" fill="#f97316" fill-opacity="0.22" stroke="#fdba74" stroke-opacity="0.72" stroke-width="10"/>
+  <circle cx="268" cy="284" r="15" fill="#fff7ed"/>
+</svg>

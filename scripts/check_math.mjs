@@ -1,0 +1,122 @@
+import fs from 'fs';
+import path from 'path';
+import { mathjax } from 'mathjax-full/js/mathjax.js';
+import { TeX } from 'mathjax-full/js/input/tex.js';
+import { SVG } from 'mathjax-full/js/output/svg.js';
+import { liteAdaptor } from 'mathjax-full/js/adaptors/liteAdaptor.js';
+import { RegisterHTMLHandler } from 'mathjax-full/js/handlers/html.js';
+import { AllPackages } from 'mathjax-full/js/input/tex/AllPackages.js';
+
+const adaptor = liteAdaptor();
+RegisterHTMLHandler(adaptor);
+const tex = new TeX({
+  packages: AllPackages.filter((p) => !['bussproofs'].includes(p)),
+  formatError: (_jax, err) => {
+    throw err;
+  },
+});
+const doc = mathjax.document('', {
+  InputJax: tex,
+  OutputJax: new SVG({ fontCache: 'none' }),
+});
+
+const files = process.argv.slice(2);
+if (files.length === 0) {
+  console.error('Usage: node scripts/check_math.mjs <file1.md> [file2.md ...]');
+  process.exit(2);
+}
+
+let totalFormulas = 0;
+let totalDisplay = 0;
+let totalErrors = 0;
+let totalPipeInTable = 0;
+let totalRawDollar = 0;
+const wideBlocks = [];
+
+for (const file of files) {
+  const md = fs.readFileSync(file, 'utf8');
+  const lines = md.split('\n');
+  const items = [];
+
+  // 1. Collect display math fences (including inside blockquotes)
+  let inMath = false;
+  let buf = [];
+  let startLine = 0;
+  lines.forEach((line, idx) => {
+    const s = line.replace(/^>\s?/, '').trimStart();
+    if (!inMath && s.startsWith('```math')) {
+      inMath = true;
+      buf = [];
+      startLine = idx + 1;
+    } else if (inMath && s.startsWith('```')) {
+      inMath = false;
+      items.push({ display: true, tex: buf.join('\n'), line: startLine, file });
+    } else if (inMath) {
+      buf.push(s);
+    }
+  });
+  if (inMath) {
+    totalErrors++;
+    console.error(`UNCLOSED math fence in ${file} at line ${startLine}`);
+  }
+
+  // 2. Collect inline $`...`$ outside code fences
+  let inFence = false;
+  lines.forEach((line, idx) => {
+    const s = line.replace(/^>\s?/, '').trim();
+    if (s.startsWith('```')) {
+      inFence = !inFence;
+      return;
+    }
+    if (inFence) return;
+
+    // Strip inline code spans `...` and proper $`...`$ before checking stray $...$
+    for (const m of line.matchAll(/\$`([^`]+)`\$/g)) {
+      items.push({ display: false, tex: m[1], line: idx + 1, row: line, file });
+    }
+
+    const stripped = line
+      .replace(/\$`[^`]+`\$/g, '')
+      .replace(/`[^`]+`/g, '');
+    // Flag bare TeX-style $x$ (non-currency, i.e., $ followed by non-digit/non-space or closing $)
+    if (/\$[^\s$`][^$]*\$/.test(stripped)) {
+      totalRawDollar++;
+      console.error(`BARE-DOLLAR-MATH in ${file}:${idx + 1}: ${line.trim().slice(0, 120)}`);
+    }
+  });
+
+  // 3. Render every extracted formula with MathJax and measure width
+  for (const it of items) {
+    totalFormulas++;
+    if (it.display) totalDisplay++;
+    try {
+      const node = doc.convert(it.tex, { display: it.display });
+      const svg = adaptor.outerHTML(node);
+      const w = parseFloat((svg.match(/width="([\d.]+)ex"/) || [])[1] || '0');
+      if (it.display && w > 95) {
+        wideBlocks.push({ file: path.basename(file), line: it.line, widthEx: w });
+      }
+    } catch (err) {
+      totalErrors++;
+      console.error(`TEX-ERROR ${file}:${it.line}: ${err.message}\n  ${it.tex.slice(0, 140)}`);
+    }
+    if (!it.display && it.row && it.row.trim().startsWith('|') && it.tex.includes('|')) {
+      totalPipeInTable++;
+      console.error(`PIPE-IN-TABLE ${file}:${it.line}: ${it.tex}`);
+    }
+  }
+}
+
+console.log(
+  `checked ${totalFormulas} formulas (${totalDisplay} display) across ${files.length} files: ` +
+    `errors=${totalErrors}, pipe_in_table=${totalPipeInTable}, bare_dollar=${totalRawDollar}, wide(>95ex)=${wideBlocks.length}`
+);
+if (wideBlocks.length > 0) {
+  console.log('wide display blocks:', JSON.stringify(wideBlocks));
+}
+
+if (totalErrors || totalPipeInTable || totalRawDollar || wideBlocks.length > 0) {
+  console.error('MATH CHECK FAILED');
+  process.exit(1);
+}
+console.log('MATH CHECK OK');

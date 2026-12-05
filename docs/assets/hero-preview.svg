@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 640" role="img" aria-label="Measured Bit-Exact Speed-ups (log₁₀ scale)">
+  <title>Measured Bit-Exact Speed-ups (log₁₀ scale)</title>
+  <defs>
+    <linearGradient id="bg-hero" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="58%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="glow-em" cx="0.18" cy="0.15" r="0.62">
+      <stop offset="0%" stop-color="#0d9488" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#0d9488" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-cu" cx="0.86" cy="0.82" r="0.58">
+      <stop offset="0%" stop-color="#ea580c" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#ea580c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bar-rust" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#c2410c"/>
+      <stop offset="100%" stop-color="#fb923c"/>
+    </linearGradient>
+    <linearGradient id="bar-py" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <clipPath id="hero-clip"><rect width="1160" height="640" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#hero-clip)" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Segoe UI', sans-serif">
+    <rect width="1160" height="640" fill="url(#bg-hero)"/>
+    <rect width="1160" height="640" fill="url(#glow-em)"/>
+    <rect width="1160" height="640" fill="url(#glow-cu)"/>
+
+    <!-- LEFT PANEL -->
+    <rect x="28" y="28" width="686" height="584" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+    <path d="M28 44 a16 16 0 0 1 16 -16 h654 a16 16 0 0 1 16 16 v28 h-686 z" fill="#162033"/>
+    <line x1="28" y1="72" x2="714" y2="72" stroke="#1e293b" stroke-width="1"/>
+    <circle cx="50" cy="50" r="5.5" fill="#ef4444" fill-opacity="0.85"/>
+    <circle cx="68" cy="50" r="5.5" fill="#f59e0b" fill-opacity="0.85"/>
+    <circle cx="86" cy="50" r="5.5" fill="#10b981" fill-opacity="0.85"/>
+    <text x="108" y="55" fill="#f1f5f9" font-size="13.5" font-weight="700">Measured Bit-Exact Speed-ups (log₁₀ scale)</text>
+
+    <!-- Legend -->
+    <rect x="492" y="45" width="10" height="10" rx="2.5" fill="#f97316"/>
+    <text x="507" y="54" fill="#cbd5e1" font-size="11">Rust (PyO3)</text>
+    <rect x="582" y="45" width="10" height="10" rx="2.5" fill="#14b8a6"/>
+    <text x="597" y="54" fill="#cbd5e1" font-size="11">Pure Python O(n²→n)</text>
+
+    <text x="48" y="95" fill="#94a3b8" font-size="11.5">Best of 3 interleaved rounds vs. upstream · 1× baseline on left</text>
+
+    <line x1="296.0" y1="118" x2="296.0" y2="498" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="296.0" y="113" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10">1×</text>
+    <line x1="372.7" y1="118" x2="372.7" y2="498" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="372.7" y="113" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10">10×</text>
+    <line x1="449.3" y1="118" x2="449.3" y2="498" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="449.3" y="113" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10">100×</text>
+    <line x1="502.9" y1="118" x2="502.9" y2="498" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="502.9" y="113" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10">500×</text>
+    <text x="48" y="144.0" fill="#e2e8f0" font-size="12" font-weight="500">DendroPy · patristic_matrix</text>
+    <rect x="296.0" y="132.0" width="230.0" height="15" rx="4" fill="#1e293b" fill-opacity="0.5"/>
+    <rect x="296.0" y="132.0" width="214.6" height="15" rx="4" fill="url(#bar-rust)"/>
+    <text x="538" y="143.5" fill="#94a3b8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.2">8.73 s → 13.9 ms</text>
+    <rect x="642" y="130.0" width="54" height="19" rx="5.5" fill="#431407" stroke="#ea580c" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="669" y="143.2" text-anchor="middle" fill="#fdba74" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">629×</text>
+    <text x="48" y="180.5" fill="#e2e8f0" font-size="12" font-weight="500">EoN · Gillespie_SIS (2k)</text>
+    <rect x="296.0" y="168.5" width="230.0" height="15" rx="4" fill="#1e293b" fill-opacity="0.5"/>
+    <rect x="296.0" y="168.5" width="204.9" height="15" rx="4" fill="url(#bar-rust)"/>
+    <text x="538" y="180.0" fill="#94a3b8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.2">1.85 s → 3.9 ms</text>
+    <rect x="642" y="166.5" width="54" height="19" rx="5.5" fill="#431407" stroke="#ea580c" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="669" y="179.7" text-anchor="middle" fill="#fdba74" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">470×</text>
+    <text x="48" y="217.0" fill="#e2e8f0" font-size="12" font-weight="500">EoN · Gillespie_SIR (10k)</text>
+    <rect x="296.0" y="205.0" width="230.0" height="15" rx="4" fill="#1e293b" fill-opacity="0.5"/>
+    <rect x="296.0" y="205.0" width="204.8" height="15" rx="4" fill="url(#bar-rust)"/>
+    <text x="538" y="216.5" fill="#94a3b8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.2">12.5 s → 26.6 ms</text>
+    <rect x="642" y="203.0" width="54" height="19" rx="5.5" fill="#431407" stroke="#ea580c" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="669" y="216.2" text-anchor="middle" fill="#fdba74" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">469×</text>
+    <text x="48" y="253.5" fill="#e2e8f0" font-size="12" font-weight="500">DendroPy · SES-MPD (1k rep)</text>
+    <rect x="296.0" y="241.5" width="230.0" height="15" rx="4" fill="#1e293b" fill-opacity="0.5"/>
+    <rect x="296.0" y="241.5" width="179.1" height="15" rx="4" fill="url(#bar-rust)"/>
+    <text x="538" y="253.0" fill="#94a3b8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.2">17.0 s → 78.5 ms</text>
+    <rect x="642" y="239.5" width="54" height="19" rx="5.5" fill="#431407" stroke="#ea580c" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="669" y="252.7" text-anchor="middle" fill="#fdba74" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">217×</text>
+    <text x="48" y="290.0" fill="#e2e8f0" font-size="12" font-weight="500">toytree · tree(newick) 20k</text>
+    <rect x="296.0" y="278.0" width="230.0" height="15" rx="4" fill="#1e293b" fill-opacity="0.5"/>
+    <rect x="296.0" y="278.0" width="161.6" height="15" rx="4" fill="url(#bar-py)"/>
+    <text x="538" y="289.5" fill="#94a3b8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.2">63.2 s → 0.49 s</text>
+    <rect x="642" y="276.0" width="54" height="19" rx="5.5" fill="#042f2e" stroke="#14b8a6" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="669" y="289.2" text-anchor="middle" fill="#5eead4" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">128×</text>
+    <text x="48" y="326.5" fill="#e2e8f0" font-size="12" font-weight="500">modlAMP · isoelectric_point()</text>
+    <rect x="296.0" y="314.5" width="230.0" height="15" rx="4" fill="#1e293b" fill-opacity="0.5"/>
+    <rect x="296.0" y="314.5" width="157.0" height="15" rx="4" fill="url(#bar-rust)"/>
+    <text x="538" y="326.0" fill="#94a3b8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.2">0.31 s → 2.7 ms</text>
+    <rect x="642" y="312.5" width="54" height="19" rx="5.5" fill="#431407" stroke="#ea580c" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="669" y="325.7" text-anchor="middle" fill="#fdba74" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">112×</text>
+    <text x="48" y="363.0" fill="#e2e8f0" font-size="12" font-weight="500">propy3 · GetALL (GPL-2)</text>
+    <rect x="296.0" y="351.0" width="230.0" height="15" rx="4" fill="#1e293b" fill-opacity="0.5"/>
+    <rect x="296.0" y="351.0" width="130.5" height="15" rx="4" fill="url(#bar-rust)"/>
+    <text x="538" y="362.5" fill="#94a3b8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.2">3.02 s → 59.8 ms</text>
+    <rect x="642" y="349.0" width="54" height="19" rx="5.5" fill="#431407" stroke="#ea580c" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="669" y="362.2" text-anchor="middle" fill="#fdba74" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">50.4×</text>
+    <text x="48" y="399.5" fill="#e2e8f0" font-size="12" font-weight="500">modlAMP · calculate_arc()</text>
+    <rect x="296.0" y="387.5" width="230.0" height="15" rx="4" fill="#1e293b" fill-opacity="0.5"/>
+    <rect x="296.0" y="387.5" width="129.5" height="15" rx="4" fill="url(#bar-rust)"/>
+    <text x="538" y="399.0" fill="#94a3b8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.2">0.70 s → 14.3 ms</text>
+    <rect x="642" y="385.5" width="54" height="19" rx="5.5" fill="#431407" stroke="#ea580c" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="669" y="398.7" text-anchor="middle" fill="#fdba74" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">48.9×</text>
+    <text x="48" y="436.0" fill="#e2e8f0" font-size="12" font-weight="500">TreeSwift · distance_matrix_array</text>
+    <rect x="296.0" y="424.0" width="230.0" height="15" rx="4" fill="#1e293b" fill-opacity="0.5"/>
+    <rect x="296.0" y="424.0" width="125.2" height="15" rx="4" fill="url(#bar-rust)"/>
+    <text x="538" y="435.5" fill="#94a3b8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.2">1.05 s → 24.5 ms</text>
+    <rect x="642" y="422.0" width="54" height="19" rx="5.5" fill="#431407" stroke="#ea580c" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="669" y="435.2" text-anchor="middle" fill="#fdba74" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">42.9×</text>
+    <text x="48" y="472.5" fill="#e2e8f0" font-size="12" font-weight="500">PhenoGraph · jaccard (n_jobs=1)</text>
+    <rect x="296.0" y="460.5" width="230.0" height="15" rx="4" fill="#1e293b" fill-opacity="0.5"/>
+    <rect x="296.0" y="460.5" width="124.2" height="15" rx="4" fill="url(#bar-rust)"/>
+    <text x="538" y="472.0" fill="#94a3b8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.2">4.33 s → 0.10 s</text>
+    <rect x="642" y="458.5" width="54" height="19" rx="5.5" fill="#431407" stroke="#ea580c" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="669" y="471.7" text-anchor="middle" fill="#fdba74" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">41.7×</text>
+    <line x1="48" y1="510" x2="694" y2="510" stroke="#1e293b" stroke-width="1"/>
+    <rect x="48" y="524" width="122" height="68" rx="10" fill="#162033" stroke="#1e293b" stroke-width="1"/>
+    <text x="109" y="553" text-anchor="middle" fill="#f8fafc" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="16" font-weight="700">334</text>
+    <text x="109" y="576" text-anchor="middle" fill="#94a3b8" font-size="11">Catalogued</text>
+    <rect x="179" y="524" width="122" height="68" rx="10" fill="#162033" stroke="#1e293b" stroke-width="1"/>
+    <text x="240" y="553" text-anchor="middle" fill="#f8fafc" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="16" font-weight="700">49</text>
+    <text x="240" y="576" text-anchor="middle" fill="#94a3b8" font-size="11">Profiled</text>
+    <rect x="310" y="524" width="122" height="68" rx="10" fill="#162033" stroke="#1e293b" stroke-width="1"/>
+    <text x="371" y="553" text-anchor="middle" fill="#f8fafc" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="16" font-weight="700">21</text>
+    <text x="371" y="576" text-anchor="middle" fill="#94a3b8" font-size="11">Accelerated</text>
+    <rect x="441" y="524" width="122" height="68" rx="10" fill="#162033" stroke="#1e293b" stroke-width="1"/>
+    <text x="502" y="553" text-anchor="middle" fill="#f8fafc" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="16" font-weight="700">15</text>
+    <text x="502" y="576" text-anchor="middle" fill="#94a3b8" font-size="11">Rust Crates</text>
+    <rect x="572" y="524" width="122" height="68" rx="10" fill="#162033" stroke="#1e293b" stroke-width="1"/>
+    <text x="633" y="553" text-anchor="middle" fill="#f8fafc" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="16" font-weight="700">Bit-Exact</text>
+    <text x="633" y="576" text-anchor="middle" fill="#94a3b8" font-size="11">Exact Parity</text>
+    <!-- RIGHT TOP PANEL -->
+    <rect x="732" y="28" width="400" height="280" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+    <path d="M732 44 a16 16 0 0 1 16 -16 h368 a16 16 0 0 1 16 16 v26 h-400 z" fill="#162033"/>
+    <line x1="732" y1="70" x2="1132" y2="70" stroke="#1e293b" stroke-width="1"/>
+    <text x="750" y="54" fill="#f1f5f9" font-size="13.5" font-weight="700">Drop-in Python Patching</text>
+    <rect x="1044" y="38" width="72" height="22" rx="6" fill="#042f2e" stroke="#14b8a6" stroke-opacity="0.7" stroke-width="1"/>
+    <text x="1080" y="53" text-anchor="middle" fill="#5eead4" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">install()</text>
+
+    <rect x="748" y="84" width="368" height="162" rx="10" fill="#020617" stroke="#1e293b" stroke-width="1"/>
+
+    <text x="762" y="109" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8"><tspan fill="#f472b6">from </tspan><tspan fill="#e2e8f0">bio_rs </tspan><tspan fill="#f472b6">import </tspan><tspan fill="#e2e8f0">eon, dendropy, modlamp, goatools</tspan></text>
+    <text x="762" y="133" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8"><tspan fill="#e2e8f0">eon.install()       </tspan><tspan fill="#64748b"># 469x–470x Gillespie SIR/SIS</tspan></text>
+    <text x="762" y="157" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8"><tspan fill="#e2e8f0">dendropy.install()  </tspan><tspan fill="#64748b"># 217x SES-MPD / 629x matrix</tspan></text>
+    <text x="762" y="181" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8"><tspan fill="#e2e8f0">modlamp.install()   </tspan><tspan fill="#64748b"># 112x pI · 49x helical arc</tspan></text>
+    <text x="762" y="205" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8"><tspan fill="#e2e8f0">goatools.install()  </tspan><tspan fill="#64748b"># 4.1x certified Fisher test</tspan></text>
+    <text x="762" y="229" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8"><tspan fill="#e2e8f0">atomium.install()   </tspan><tspan fill="#64748b"># 19x linear sphere (no N² mat)</tspan></text>
+    <rect x="748" y="260" width="118" height="32" rx="7" fill="#052e16" stroke="#22c55e" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="807" y="280" text-anchor="middle" fill="#86efac" font-size="10.5" font-weight="600">IEEE-754 Bit-Exact</text>
+    <rect x="873" y="260" width="118" height="32" rx="7" fill="#052e16" stroke="#22c55e" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="932" y="280" text-anchor="middle" fill="#86efac" font-size="10.5" font-weight="600">Exact RNG State</text>
+    <rect x="998" y="260" width="118" height="32" rx="7" fill="#052e16" stroke="#22c55e" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="1057" y="280" text-anchor="middle" fill="#86efac" font-size="10.5" font-weight="600">Auto Fallback</text>
+    <!-- RIGHT BOTTOM PANEL -->
+    <rect x="732" y="326" width="400" height="286" rx="16" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+    <path d="M732 342 a16 16 0 0 1 16 -16 h368 a16 16 0 0 1 16 16 v26 h-400 z" fill="#162033"/>
+    <line x1="732" y1="368" x2="1132" y2="368" stroke="#1e293b" stroke-width="1"/>
+    <text x="750" y="352" fill="#f1f5f9" font-size="13.5" font-weight="700">Mathematical &amp; Physical Core</text>
+
+    <rect x="748" y="380" width="368" height="48" rx="9" fill="#162033" stroke="#1e293b" stroke-width="1"/>
+    <rect x="748" y="380" width="4" height="48" rx="2" fill="#f97316"/>
+    <text x="762" y="398" fill="#f1f5f9" font-size="11.5" font-weight="700">Gillespie Master Eq. · br-eon</text>
+    <text x="762" y="417" fill="#cbd5e1" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11">Δt ~ Exp(γ|I| + τ|E_SI|), 256-layer Ziggurat</text>
+    <rect x="748" y="436" width="368" height="48" rx="9" fill="#162033" stroke="#1e293b" stroke-width="1"/>
+    <rect x="748" y="436" width="4" height="48" rx="2" fill="#14b8a6"/>
+    <text x="762" y="454" fill="#f1f5f9" font-size="11.5" font-weight="700">Protonation Electrostatics · br-modlamp</text>
+    <text x="762" y="473" fill="#cbd5e1" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11">Q(pI) = 0,  -dQ/dpH = ln(10)·Var(Q)</text>
+    <rect x="748" y="492" width="368" height="48" rx="9" fill="#162033" stroke="#1e293b" stroke-width="1"/>
+    <rect x="748" y="492" width="4" height="48" rx="2" fill="#38bdf8"/>
+    <text x="762" y="510" fill="#f1f5f9" font-size="11.5" font-weight="700">α-Helical Group ℤ₁₈ · br-modlamp</text>
+    <text x="762" y="529" fill="#cbd5e1" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11">ORDER[n] ≡ 11n (mod 18),  Δθ = 100°</text>
+    <rect x="748" y="548" width="368" height="48" rx="9" fill="#162033" stroke="#1e293b" stroke-width="1"/>
+    <rect x="748" y="548" width="4" height="48" rx="2" fill="#a78bfa"/>
+    <text x="762" y="566" fill="#f1f5f9" font-size="11.5" font-weight="700">Certified Fisher Guard · br-fisher</text>
+    <text x="762" y="585" fill="#cbd5e1" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11">|Δ ln P(k)| &gt; 10⁻⁷ + 2e_k  (zero flip)</text>
+  </g>
+</svg>

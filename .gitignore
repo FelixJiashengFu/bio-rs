@@ -7,3 +7,4 @@ packages/*/dist/
 *.egg-info/
 dist/
 build/
+scripts/node_modules/

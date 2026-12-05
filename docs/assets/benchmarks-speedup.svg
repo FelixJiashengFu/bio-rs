@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 1040" role="img" aria-label="Benchmark Speed-up Across All 21 Accelerated Libraries">
+  <title>Benchmark Speed-up Across All 21 Accelerated Libraries</title>
+  <defs>
+    <linearGradient id="b-rust" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#c2410c"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+    <linearGradient id="b-py" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </linearGradient>
+  </defs>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Segoe UI', sans-serif">
+    <rect width="1160" height="1040" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+    <text x="36" y="42" fill="#0f172a" font-size="19" font-weight="800">Benchmark Speed-up Across All 21 Accelerated Libraries</text>
+    <text x="36" y="65" fill="#475569" font-size="12.5">Peak verified speed-up per library (best of 3 interleaved rounds, log₁₀ scale) · Full 42-row log: bench/RESULTS.md</text>
+
+    <!-- Legend -->
+    <rect x="664" y="28" width="12" height="12" rx="3" fill="#ea580c"/>
+    <text x="682" y="38.5" fill="#334155" font-size="11.5" font-weight="600">Rust / PyO3 Kernel</text>
+    <rect x="818" y="28" width="12" height="12" rx="3" fill="#0d9488"/>
+    <text x="836" y="38.5" fill="#334155" font-size="11.5" font-weight="600">Pure Python O(n²→n) Fix</text>
+    <rect x="1002" y="26" width="16" height="16" rx="4" fill="#eef2ff" stroke="#6366f1" stroke-width="1"/>
+    <text x="1024" y="38.5" fill="#4338ca" font-size="11.5" font-weight="600">Isolated GPL pkg</text>
+
+    <line x1="420.0" y1="104" x2="420.0" y2="1006" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="420.0" y="96" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">1×</text>
+    <line x1="502.2" y1="104" x2="502.2" y2="1006" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="502.2" y="96" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">3×</text>
+    <line x1="592.2" y1="104" x2="592.2" y2="1006" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="592.2" y="96" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">10×</text>
+    <line x1="674.4" y1="104" x2="674.4" y2="1006" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="674.4" y="96" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">30×</text>
+    <line x1="764.5" y1="104" x2="764.5" y2="1006" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="764.5" y="96" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">100×</text>
+    <line x1="846.6" y1="104" x2="846.6" y2="1006" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="846.6" y="96" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">300×</text>
+    <line x1="902.0" y1="104" x2="902.0" y2="1006" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="902.0" y="96" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.5">629×</text>
+    <rect x="32" y="114.0" width="1096" height="24" rx="5" fill="#f1f5f9"/>
+    <text x="42" y="130.0" fill="#0f766e" font-size="11.5" font-weight="700" letter-spacing="0.4">PHYLOGENETICS &amp; TREES</text>
+    <text x="42" y="157.0" fill="#1e293b" font-size="12" font-weight="500">DendroPy · patristic_matrix (1,500 taxa)</text>
+    <rect x="420.0" y="146.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="146.0" width="482.0" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="156.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">8.73 s → 13.9 ms</text>
+    <rect x="1062" y="143.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="156.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">629.0×</text>
+    <text x="42" y="190.0" fill="#1e293b" font-size="12" font-weight="500">toytree · tree(newick) (20k tips)</text>
+    <rect x="360" y="178.0" width="46" height="16" rx="4" fill="#eef2ff" stroke="#818cf8" stroke-width="0.9"/>
+    <text x="383" y="189.2" text-anchor="middle" fill="#4338ca" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9.5" font-weight="700">GPL-3</text>
+    <rect x="420.0" y="179.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="179.0" width="363.1" height="14" rx="3.5" fill="url(#b-py)"/>
+    <text x="936" y="189.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">63.2 s → 0.493 s</text>
+    <rect x="1062" y="176.5" width="62" height="19" rx="5.5" fill="#f0fdfa" stroke="#5eead4" stroke-width="1"/>
+    <text x="1093" y="189.8" text-anchor="middle" fill="#0f766e" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">128.3×</text>
+    <text x="42" y="223.0" fill="#1e293b" font-size="12" font-weight="500">TreeSwift · distance_matrix_array (2k)</text>
+    <rect x="360" y="211.0" width="46" height="16" rx="4" fill="#eef2ff" stroke="#818cf8" stroke-width="0.9"/>
+    <text x="383" y="222.2" text-anchor="middle" fill="#4338ca" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9.5" font-weight="700">GPL-3</text>
+    <rect x="420.0" y="212.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="212.0" width="281.2" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="222.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">1.05 s → 24.5 ms</text>
+    <rect x="1062" y="209.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="222.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">42.9×</text>
+    <text x="42" y="256.0" fill="#1e293b" font-size="12" font-weight="500">baltic · sort_branches layout (20k)</text>
+    <rect x="360" y="244.0" width="46" height="16" rx="4" fill="#eef2ff" stroke="#818cf8" stroke-width="0.9"/>
+    <text x="383" y="255.2" text-anchor="middle" fill="#4338ca" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9.5" font-weight="700">GPL-3</text>
+    <rect x="420.0" y="245.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="245.0" width="165.2" height="14" rx="3.5" fill="url(#b-py)"/>
+    <text x="936" y="255.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">1.82 s → 0.201 s</text>
+    <rect x="1062" y="242.5" width="62" height="19" rx="5.5" fill="#f0fdfa" stroke="#5eead4" stroke-width="1"/>
+    <text x="1093" y="255.8" text-anchor="middle" fill="#0f766e" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">9.1×</text>
+    <text x="42" y="289.0" fill="#1e293b" font-size="12" font-weight="500">newick · loads (20k leaves)</text>
+    <rect x="420.0" y="278.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="278.0" width="157.4" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="288.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">0.622 s → 75.8 ms</text>
+    <rect x="1062" y="275.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="288.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">8.2×</text>
+    <rect x="32" y="315.0" width="1096" height="24" rx="5" fill="#f1f5f9"/>
+    <text x="42" y="331.0" fill="#0f766e" font-size="11.5" font-weight="700" letter-spacing="0.4">EPIDEMICS &amp; MOLECULAR EVOLUTION</text>
+    <text x="42" y="358.0" fill="#1e293b" font-size="12" font-weight="500">EoN · Gillespie_SIS (2k nodes; SIR 468.7×)</text>
+    <rect x="420.0" y="347.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="347.0" width="460.3" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="357.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">1.85 s → 3.9 ms</text>
+    <rect x="1062" y="344.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="357.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">470.4×</text>
+    <text x="42" y="391.0" fill="#1e293b" font-size="12" font-weight="500">Pyvolve · Evolver (50 taxa × 2k nt)</text>
+    <rect x="420.0" y="380.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="380.0" width="198.5" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="390.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">2.11 s → 0.148 s</text>
+    <rect x="1062" y="377.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="390.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">14.2×</text>
+    <rect x="32" y="417.0" width="1096" height="24" rx="5" fill="#f1f5f9"/>
+    <text x="42" y="433.0" fill="#0f766e" font-size="11.5" font-weight="700" letter-spacing="0.4">PEPTIDE &amp; PROTEIN BIOPHYSICS</text>
+    <text x="42" y="460.0" fill="#1e293b" font-size="12" font-weight="500">modlAMP · isoelectric_point() (3k pep)</text>
+    <rect x="420.0" y="449.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="449.0" width="352.8" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="459.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">0.306 s → 2.7 ms</text>
+    <rect x="1062" y="446.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="459.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">111.8×</text>
+    <text x="42" y="493.0" fill="#1e293b" font-size="12" font-weight="500">propy3 · GetALL (500 residues)</text>
+    <rect x="360" y="481.0" width="46" height="16" rx="4" fill="#eef2ff" stroke="#818cf8" stroke-width="0.9"/>
+    <text x="383" y="492.2" text-anchor="middle" fill="#4338ca" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9.5" font-weight="700">GPL-2</text>
+    <rect x="420.0" y="482.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="482.0" width="293.2" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="492.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">3.02 s → 59.8 ms</text>
+    <rect x="1062" y="479.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="492.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">50.4×</text>
+    <text x="42" y="526.0" fill="#1e293b" font-size="12" font-weight="500">peptides.py · descriptors() (300×300)</text>
+    <rect x="360" y="514.0" width="46" height="16" rx="4" fill="#eef2ff" stroke="#818cf8" stroke-width="0.9"/>
+    <text x="383" y="525.2" text-anchor="middle" fill="#4338ca" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="9.5" font-weight="700">GPL-3</text>
+    <rect x="420.0" y="515.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="515.0" width="276.9" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="525.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">0.952 s → 23.5 ms</text>
+    <rect x="1062" y="512.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="525.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">40.5×</text>
+    <rect x="32" y="552.0" width="1096" height="24" rx="5" fill="#f1f5f9"/>
+    <text x="42" y="568.0" fill="#0f766e" font-size="11.5" font-weight="700" letter-spacing="0.4">SINGLE-CELL, ENRICHMENT &amp; TRACKING</text>
+    <text x="42" y="595.0" fill="#1e293b" font-size="12" font-weight="500">PhenoGraph · jaccard_kernel (20k, n_jobs=1)</text>
+    <rect x="420.0" y="584.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="584.0" width="279.0" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="594.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">4.33 s → 0.104 s</text>
+    <rect x="1062" y="581.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="594.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">41.7×</text>
+    <text x="42" y="628.0" fill="#1e293b" font-size="12" font-weight="500">LapTrack · tree_to_dataframe (28.5k det)</text>
+    <rect x="420.0" y="617.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="617.0" width="223.7" height="14" rx="3.5" fill="url(#b-py)"/>
+    <text x="936" y="627.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">11.3 s → 0.568 s</text>
+    <rect x="1062" y="614.5" width="62" height="19" rx="5.5" fill="#f0fdfa" stroke="#5eead4" stroke-width="1"/>
+    <text x="1093" y="627.8" text-anchor="middle" fill="#0f766e" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">19.9×</text>
+    <text x="42" y="661.0" fill="#1e293b" font-size="12" font-weight="500">SigProfilerMG · MatrixGen (200k var)</text>
+    <rect x="420.0" y="650.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="650.0" width="130.2" height="14" rx="3.5" fill="url(#b-py)"/>
+    <text x="936" y="660.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">10.7 s → 1.88 s</text>
+    <rect x="1062" y="647.5" width="62" height="19" rx="5.5" fill="#f0fdfa" stroke="#5eead4" stroke-width="1"/>
+    <text x="1093" y="660.8" text-anchor="middle" fill="#0f766e" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">5.7×</text>
+    <text x="42" y="694.0" fill="#1e293b" font-size="12" font-weight="500">GOATOOLS · run_study (20k×2k, 2-sided)</text>
+    <rect x="420.0" y="683.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="683.0" width="105.5" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="693.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">8.62 s → 2.08 s</text>
+    <rect x="1062" y="680.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="693.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">4.1×</text>
+    <rect x="32" y="720.0" width="1096" height="24" rx="5" fill="#f1f5f9"/>
+    <text x="42" y="736.0" fill="#0f766e" font-size="11.5" font-weight="700" letter-spacing="0.4">GENOMIC INTERVALS, ONTOLOGIES &amp; VARIANTS</text>
+    <text x="42" y="763.0" fill="#1e293b" font-size="12" font-weight="500">pyliftover · lift_array (200k queries)</text>
+    <rect x="420.0" y="752.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="752.0" width="219.8" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="762.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">1.09 s → 57.7 ms</text>
+    <rect x="1062" y="749.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="762.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">18.9×</text>
+    <text x="42" y="796.0" fill="#1e293b" font-size="12" font-weight="500">obonet · get_sections (360k lines)</text>
+    <rect x="420.0" y="785.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="785.0" width="126.1" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="795.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">1.27 s → 0.234 s</text>
+    <rect x="1062" y="782.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="795.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">5.4×</text>
+    <text x="42" y="829.0" fill="#1e293b" font-size="12" font-weight="500">vcfpy · Reader (5k × 100 samples)</text>
+    <rect x="420.0" y="818.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="818.0" width="91.5" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="828.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">2.72 s → 0.796 s</text>
+    <rect x="1062" y="815.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="828.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">3.4×</text>
+    <text x="42" y="862.0" fill="#1e293b" font-size="12" font-weight="500">PyVCF3 · Reader (5k × 100 samples)</text>
+    <rect x="420.0" y="851.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="851.0" width="55.5" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="861.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">2.11 s → 1.01 s</text>
+    <rect x="1062" y="848.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="861.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">2.1×</text>
+    <rect x="32" y="888.0" width="1096" height="24" rx="5" fill="#f1f5f9"/>
+    <text x="42" y="904.0" fill="#0f766e" font-size="11.5" font-weight="700" letter-spacing="0.4">STRUCTURAL &amp; SYNTHETIC BIOLOGY</text>
+    <text x="42" y="931.0" fill="#1e293b" font-size="12" font-weight="500">atomium · nearby_atoms(8) (8.3k×5)</text>
+    <rect x="420.0" y="920.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="920.0" width="219.0" height="14" rx="3.5" fill="url(#b-py)"/>
+    <text x="936" y="930.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">1.46 s → 78.0 ms</text>
+    <rect x="1062" y="917.5" width="62" height="19" rx="5.5" fill="#f0fdfa" stroke="#5eead4" stroke-width="1"/>
+    <text x="1093" y="930.8" text-anchor="middle" fill="#0f766e" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">18.7×</text>
+    <text x="42" y="964.0" fill="#1e293b" font-size="12" font-weight="500">DNA Chisel · CodonOptimize (3k codons)</text>
+    <rect x="420.0" y="953.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="953.0" width="136.5" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="963.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">19.3 s → 3.13 s</text>
+    <rect x="1062" y="950.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="963.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">6.2×</text>
+    <text x="42" y="997.0" fill="#1e293b" font-size="12" font-weight="500">python-ihm · dumper.write (40k atoms)</text>
+    <rect x="420.0" y="986.0" width="500.0" height="14" rx="3.5" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.6"/>
+    <rect x="420.0" y="986.0" width="62.3" height="14" rx="3.5" fill="url(#b-rust)"/>
+    <text x="936" y="996.8" fill="#475569" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="10.8">0.777 s → 0.344 s</text>
+    <rect x="1062" y="983.5" width="62" height="19" rx="5.5" fill="#fff7ed" stroke="#fdba74" stroke-width="1"/>
+    <text x="1093" y="996.8" text-anchor="middle" fill="#c2410c" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700">2.3×</text>
+    <text x="36" y="1026" fill="#64748b" font-size="11">Environment: Linux x86-64 4 vCPU, Python 3.13.18, NumPy 2.5.5, --release build; every module passes upstream parity tests.</text>
+  </g>
+</svg>
