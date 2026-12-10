@@ -19,6 +19,9 @@ classifiers = [
     "Programming Language :: Rust",
 ]
 
+[project.scripts]
+bio-rs = "bio_rs.__main__:main"
+
 [project.urls]
 Repository = "https://github.com/FelixJiashengFu/bio-rs"
 Issues = "https://github.com/FelixJiashengFu/bio-rs/issues"

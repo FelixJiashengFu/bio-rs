@@ -1,6 +1,6 @@
 # bio-rs
 
-[English](README.md) · **简体中文** · [操作指南](docs/USAGE.md) · [基准结果](bench/RESULTS.md) · [库目录](docs/LIBRARIES.md)
+[English](README.md) · **简体中文** · [下载 v0.1.0](https://github.com/FelixJiashengFu/bio-rs/releases/tag/v0.1.0) · [操作指南](docs/USAGE.md) · [基准结果](bench/RESULTS.md) · [库目录](docs/LIBRARIES.md)
 
 [![CI](https://github.com/FelixJiashengFu/bio-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/FelixJiashengFu/bio-rs/actions/workflows/ci.yml)
 
@@ -13,9 +13,11 @@ bio-rs 为现有 Python 生物学库中的部分操作提供加速。计算密�
 | 分析邻居、富集和目标轨迹 | [统计与轨迹](docs/USAGE.md#统计与轨迹--statistics-and-tracking) | Jaccard 权重、Fisher p 值，或轨迹和谱系表 |
 | 按结构坐标查找邻居、写入 mmCIF | [结构坐标和 mmCIF](docs/USAGE.md#结构坐标和-mmcif--structure-coordinates-and-mmcif) | 指定半径内的原子，或序列化后的 mmCIF 文本 |
 
-## 从源码安装
+## 下载与安装
 
-包元数据版本为 **0.1.0**。截至 2026-12-10，GitHub 没有发布标签，PyPI 对 `bio-rs`、`bio-rs-gpl` 和 `bio-rs-gpl3` 的查询均返回 404。请从仓库源码构建。
+[GitHub 发布页](https://github.com/FelixJiashengFu/bio-rs/releases/tag/v0.1.0) 列出了可下载的 wheel、平台标签和校验和。选取匹配的文件，把实际文件名替换进 `python -m pip install /path/to/bio_rs-…whl`。如果没有对应平台的 wheel，可按下文从源码安装。GPL 适配器通过源码安装。
+
+## 从源码安装
 
 需要 **CPython 3.10 或更高版本**、**Rust 1.85 或更高版本**与平台本机链接器。主 wheel 依赖 NumPy ≥1.24。每个适配器的上游包按需安装。下文的 Python 对照测试采用 CPython 3.12，直接依赖版本见 [tests/requirements-parity.txt](tests/requirements-parity.txt)。
 
@@ -80,6 +82,10 @@ finally:
 ```
 
 在应用启动阶段安装补丁，早于启动工作进程或通过 `from newick import loads` 缓存函数引用。安装与还原影响同进程中的其他调用。做对照时，先记录原始结果，再比对应用实际依赖的值、形状、顺序和异常。
+
+### 查看当前环境
+
+运行 `bio-rs info` 查看终端报告，或用 `python -m bio_rs info --json` 生成可用于脚本和问题报告的 JSON。命令读取本地包元数据，无需导入可选的上游库。JSON 中，缺少的可选包为 `null`。判断是否能走加速路径时，查看对应适配器的兼容条件，或调用它提供的 `enabled()`。
 
 ## 项目结构与调用路径
 

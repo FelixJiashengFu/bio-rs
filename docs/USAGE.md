@@ -324,6 +324,8 @@ assert b"_example.value" in result and b"two words" in result
 
 ## 验证结果与定位回退 · Check parity and fallback
 
+用 `bio-rs info` 查看当前环境，或运行 `python -m bio_rs info --json` 把版本记录附在问题报告中。报告来自安装元数据。上游包有版本记录时，仍需按下面的步骤确认相关快路径是否实际启用。
+
 1. **记录环境。** 保存源码提交、Python 版本和 `python -m pip freeze` 输出。解析外部文件时额外记录数据版本或哈希。SciPy、NumPy 和上游包的版本可能改变行为或性能。
 2. **比较同一任务的输出。** 在同一解释器和依赖环境下，分别运行上游原始入口和启用补丁后的入口。使用同一份数据，若 API 会修改输入，就每次传入副本。数组用 `numpy.testing.assert_array_equal` 检查值，用 `dtype` 比较类型。DataFrame 可以用 `pandas.testing.assert_frame_equal(..., check_exact=True)`。对浮点位模式有要求时，也检查 `float64` 数组的 `uint64` 视图。
 3. **检查加速路径。** 提供 `enabled()` 的模块可返回兼容性检查结果。得到 `True` 后，具体调用仍须满足输入形状、数据类型等条件。安装补丁后数据相同，说明这个输入通过了输出对照。要区分加速与回退，可以运行对应测试或分开测量目标代码路径。

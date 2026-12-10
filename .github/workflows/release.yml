@@ -1,0 +1,89 @@
+name: Build release wheels
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    if: github.ref == 'refs/heads/main'
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            architecture: x64
+            manylinux: "2_28"
+            interpreter: python3.10
+            wheel-tag: manylinux_2_28_x86_64
+          - platform: macos-arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            architecture: arm64
+            interpreter: python
+            wheel-tag: macosx_11_0_arm64
+          - platform: windows-x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            architecture: x64
+            interpreter: python
+            wheel-tag: win_amd64
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.10"
+          architecture: ${{ matrix.architecture }}
+      - name: Build the CPython 3.10+ ABI3 wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        env:
+          MACOSX_DEPLOYMENT_TARGET: ${{ runner.os == 'macOS' && '11.0' || '' }}
+        with:
+          maturin-version: v1.16.0
+          rust-toolchain: "1.100.1"
+          manylinux: ${{ matrix.manylinux }}
+          target: ${{ matrix.target }}
+          args: --release --locked --out dist --interpreter ${{ matrix.interpreter }}
+      - name: Verify the platform tag and install the wheel
+        shell: bash
+        env:
+          EXPECTED_WHEEL_TAG: ${{ matrix.wheel-tag }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          wheels = list(Path("dist").glob("*.whl"))
+          tag = os.environ["EXPECTED_WHEEL_TAG"]
+          assert len(wheels) == 1 and wheels[0].name.endswith(f"-cp310-abi3-{tag}.whl"), wheels
+          subprocess.run([
+              sys.executable, "-m", "pip", "install", str(wheels[0]),
+              "numpy==1.24.0", "DendroPy==5.1.3",
+          ], check=True)
+          PY
+          python -m pip check
+          python - <<'PY'
+          import dendropy
+          from bio_rs.dendropy import patristic_matrix
+
+          tree = dendropy.Tree.get(data="(A:1,B:2);", schema="newick")
+          _, distances = patristic_matrix(tree)
+          assert distances.tolist() == [[0.0, 3.0], [3.0, 0.0]]
+          PY
+      - name: Upload the tested wheel
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wheel-${{ matrix.platform }}
+          path: dist/*.whl
+          if-no-files-found: error

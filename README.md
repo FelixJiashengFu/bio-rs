@@ -1,6 +1,6 @@
 # bio-rs
 
-**English** · [简体中文](README.zh-CN.md) · [Usage guide](docs/USAGE.md) · [Benchmark results](bench/RESULTS.md) · [Library catalog](docs/LIBRARIES.md)
+**English** · [简体中文](README.zh-CN.md) · [Release v0.1.0](https://github.com/FelixJiashengFu/bio-rs/releases/tag/v0.1.0) · [Usage guide](docs/USAGE.md) · [Benchmark results](bench/RESULTS.md) · [Library catalog](docs/LIBRARIES.md)
 
 [![CI](https://github.com/FelixJiashengFu/bio-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/FelixJiashengFu/bio-rs/actions/workflows/ci.yml)
 
@@ -13,9 +13,11 @@ bio-rs accelerates selected operations in existing Python biology libraries. It 
 | Analyze neighbors, enrichment, or object tracks | [Statistics and tracking](docs/USAGE.md#统计与轨迹--statistics-and-tracking) | Jaccard weights, Fisher p-values, or track and lineage tables |
 | Query structure coordinates or write mmCIF | [Structure workflows](docs/USAGE.md#结构坐标和-mmcif--structure-coordinates-and-mmcif) | Atoms within a radius, or serialized mmCIF text |
 
-## Install from source
+## Download and install
 
-The package metadata currently says **0.1.0**. On 2026-12-10, GitHub had no release tags and PyPI returned 404 for `bio-rs`, `bio-rs-gpl`, and `bio-rs-gpl3`. Build from this repository.
+The [GitHub release](https://github.com/FelixJiashengFu/bio-rs/releases/tag/v0.1.0) lists the available wheel files, platform tags, and checksums. Install the wheel that matches your platform with `python -m pip install /path/to/bio_rs-…whl`, substituting the downloaded filename. Use the source instructions below if a matching wheel is unavailable. The GPL adapters are installed from source.
+
+## Install from source
 
 You need **CPython 3.10 or later**, **Rust 1.85 or later** and the platform's native linker. The main wheel requires NumPy ≥1.24. Install the upstream package for each adapter you use. The Python parity environment below uses CPython 3.12 and the direct dependency versions in [tests/requirements-parity.txt](tests/requirements-parity.txt).
 
@@ -82,6 +84,10 @@ finally:
 ```
 
 Call `install()` during application startup, before starting workers or taking references such as `from newick import loads`. Patch–restore affects other callers in the same process. For a comparison, record the upstream result before installing, then compare the values, shapes, order, and exceptions your application relies on.
+
+### Inspect the installed environment
+
+Run `bio-rs info` for a terminal report or `python -m bio_rs info --json` for a script or issue report. Both commands read local package metadata without importing optional upstream libraries. A missing optional package appears as `null` in JSON. For fast-path availability, check the adapter's compatibility rules or use its `enabled()` function when available.
 
 ## How the packages fit together
 
