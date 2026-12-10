@@ -90,6 +90,37 @@ def test_non_str_inputs_and_patched_module(monkeypatch):
     assert outcome(lambda: bn.loads(s)) == outcome(lambda: UP_LOADS(s))
 
 
+def test_python_unicode_and_string_subclass():
+    class CustomText(str):
+        def __iter__(self):
+            return iter("(a,b);")
+
+    assert same("(a,\udcff);")[0] == "ok"
+    assert same(CustomText("ignored"))[0] == "ok"
+
+
+def test_fallback_leaves_iterators_and_file_positions_at_upstream_failure():
+    def chars():
+        yield ")"
+        raise RuntimeError("the parser must stop at the unmatched parenthesis")
+
+    assert outcome(lambda: bn.loads(chars())) == outcome(lambda: UP_LOADS(chars()))
+    fp = io.StringIO("skip this line\n)\n(a,b);")
+    ref = io.StringIO(fp.getvalue())
+    assert fp.readline() == ref.readline()
+    assert outcome(lambda: bn.load(fp)) == outcome(lambda: bn._UP["load"](ref))
+    assert fp.tell() == ref.tell()
+    assert fp.readline() == ref.readline() == "(a,b);"
+
+
+def test_modified_parser_method_uses_upstream(monkeypatch):
+    def to_node(self):
+        return newick.Node(name="replacement")
+
+    monkeypatch.setattr(newick.NewickString, "to_node", to_node)
+    assert bn.loads("(a,b);")[0].name == "replacement"
+
+
 def test_load_read_install(tmp_path):
     s = random_newick(200, random.Random(9)) + "\n" + random_newick(30, random.Random(10)) + "\n"
     p = tmp_path / "t.nwk"

@@ -8,7 +8,8 @@ fills it with four nested Python loops. ``distance_matrix`` here produces the sa
 and ``M[v][u]``) from Rust; ``distance_matrix_array`` returns a NumPy matrix instead,
 which is what most callers convert the dict into anyway.
 
-``install()`` / ``uninstall()`` patch ``treeswift.Tree.distance_matrix``. Trees with
+``install()`` / ``uninstall()`` patch ``treeswift.Tree.distance_matrix``. Custom tree or
+node subclasses, non-boolean ``leaf_labels`` arguments, trees with
 edge lengths that are not ``float`` or ``None`` (for example ints set by hand), leaf
 labels that are not ``str`` or ``None`` when ``leaf_labels=True``, or a node reachable
 twice go to the original method, so results and errors are unchanged.
@@ -23,7 +24,7 @@ __all__ = ["distance_matrix", "distance_matrix_array", "install", "uninstall"]
 _UP = {"distance_matrix": _ts.Tree.distance_matrix}
 
 
-def _flatten(tree):
+def _flatten(tree, standard_nodes_only=False):
     order = list(tree.traverse_postorder())
     idx = {id(n): k for k, n in enumerate(order)}
     if len(idx) != len(order):
@@ -31,6 +32,8 @@ def _flatten(tree):
     children, edge = [], []
     last = len(order) - 1
     for k, n in enumerate(order):
+        if standard_nodes_only and type(n) is not _ts.Node:
+            return None
         children.append([idx[id(c)] for c in n.children])
         e = n.edge_length
         if k != last and e is not None and type(e) is not float:
@@ -41,7 +44,9 @@ def _flatten(tree):
 
 def distance_matrix(self, leaf_labels=False):
     """Drop-in for ``treeswift.Tree.distance_matrix`` (identical result)."""
-    flat = _flatten(self)
+    if type(self) is not _ts.Tree or type(leaf_labels) is not bool:
+        return _UP["distance_matrix"](self, leaf_labels)
+    flat = _flatten(self, standard_nodes_only=True)
     if flat is None:
         return _UP["distance_matrix"](self, leaf_labels)
     order, children, edge = flat

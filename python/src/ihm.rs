@@ -26,6 +26,9 @@ fn loop_row(
 ) -> PyResult<Option<String>> {
     let mut row = RowWriter::new(line_len);
     for key in keys.iter() {
+        if !key.is_exact_instance_of::<PyString>() {
+            return Ok(None);
+        }
         let Some(v) = values.get_item(&key)? else {
             row.token(".");
             continue;

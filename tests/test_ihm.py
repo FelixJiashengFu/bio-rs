@@ -225,6 +225,33 @@ def test_an_exception_while_converting_is_upstreams_exception():
     assert want[1][0] == (RuntimeError, "cannot print")  # and the half-written row is what upstream leaves
 
 
+def test_custom_conversion_is_not_retried():
+    class FailsOnce:
+        calls = 0
+
+        def __str__(self):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("first call")
+            return "second call"
+
+    value = FailsOnce()
+    out, errors = write_rows([{"a": "first", "b": value}], install=True)
+    assert errors == [(RuntimeError, "first call")]
+    assert value.calls == 1 and out.endswith("first#\n")
+
+
+def test_an_override_on_an_existing_loop_is_respected():
+    out = io.StringIO()
+    writer = fmt.CifWriter(out)
+    bi.install()
+    with writer.loop("_c", ["a"]) as loop:
+        loop.write(a=1)
+        writer._repr = lambda obj: "new-" + str(obj)
+        loop.write(a=2)
+    assert out.getvalue() == "#\nloop_\n_c.a\n1\nnew-2\n#\n"
+
+
 def test_the_unknown_singleton_is_not_called_for():
     plan = bi._plan(fmt.CifWriter(io.StringIO()).loop("_c", KEYS), bi._STATE["variant"])
     assert plan[4] == (ihm.unknown, "?")

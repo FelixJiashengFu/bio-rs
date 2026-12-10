@@ -2,9 +2,9 @@
 
 **English** · [简体中文](MATH_AND_PHYSICS.zh-CN.md) · [← Back to README](../README.md)
 
-Every kernel in `bio-rs` replaces a slow pure-Python loop while preserving **bit-for-bit identical floating-point outputs, ordering, exceptions, and PRNG state** relative to the upstream library. Achieving bit-exact equivalence across stochastic simulation, molecular evolution, biophysics, tree geometry, statistical hypothesis testing, and floating-point arithmetic is not merely a systems-engineering exercise: it rests directly on mathematical identities, physical conservation laws, and rigorous numerical error bounds.
+The derivations in this document describe the mathematical identities and numerical bounds used by specific kernels. The upstream comparisons in [`tests/`](../tests/) cover selected inputs and versions. Depending on the adapter, they compare floating-point bits, seeded random state, ordering, exceptions, or output formats.
 
-All numerical claims below are independently checked by [`scripts/verify_math.py`](../scripts/verify_math.py) (19 automated checks) and every equation is validated by MathJax via [`scripts/check_math.mjs`](../scripts/check_math.mjs).
+[`scripts/verify_math.py`](../scripts/verify_math.py) runs 19 numerical and structural checks. [`scripts/check_math.mjs`](../scripts/check_math.mjs) checks equation syntax and rendered width with MathJax.
 
 ---
 

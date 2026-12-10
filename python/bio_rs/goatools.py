@@ -24,7 +24,7 @@ before the first use.
 ``get_terms`` (the per-gene term sets built for the population when a study object is created,
 and for every study) runs its loop in Rust, looking each GO ID up once instead of once per
 annotation; the sets are filled in the same order and come out identical. It needs ``assoc``
-and the DAG to be dicts whose lookups are ``dict``'s own.
+to use standard dictionary lookups and the DAG to be a GOATOOLS ``GODag``.
 
 ``install()`` / ``uninstall()`` patch ``ClassicAlgorithm.run`` and ``get_terms`` (in
 ``goatools.ratio`` and ``goatools.go_enrichment``).
@@ -43,8 +43,10 @@ from goatools import go_enrichment as _goe
 from goatools import pvalcalc as _pvalcalc
 from goatools import ratio as _ratio
 from goatools.goea.algorithms import classic as _classic
+from goatools.obo_parser import GODag as _GODag
 from scipy.stats import _binomtest, _stats_py
 
+from bio_rs import _fingerprint as _fp
 from bio_rs._core import fisher as _rs
 from bio_rs._core import goatools as _rs_go
 
@@ -60,6 +62,19 @@ _HG = _stats_py.distributions.hypergeom
 _HG_NAMES = ("pmf", "cdf", "sf", "_pmf", "_cdf", "_sf", "_argcheck", "_get_support", "_shape_info")
 _LRU = type(_functools.lru_cache(maxsize=None)(lambda: None))
 _ALTS = ("two-sided", "less", "greater")
+_GOATOOLS_SOURCES = {
+    "classic": ((_UP_RUN, _CALC), "94697ac38399d724"),
+    "terms": ((_UP_GET_TERMS, _ratio._chk_gene2go, _ratio._prt_log_items_found), "fc88d58c3227277b"),
+}
+
+
+@_functools.lru_cache(maxsize=len(_GOATOOLS_SOURCES))
+def _goatools_source_ok(feature):
+    functions, expected = _GOATOOLS_SOURCES[feature]
+    try:
+        return _fp.combined(functions) == expected
+    except (OSError, TypeError, SyntaxError, IndexError):
+        return False
 
 
 def _deps():
@@ -124,14 +139,34 @@ def _float(v):
 
 
 def fisher_pvalues(tables, alternative="two-sided"):
-    """``fisher_exact(t, alternative)[1]`` for every row ``a, b, c, d`` of an ``m × 4`` array of
-    non-negative int64 counts whose grand totals are at most ``2**26``, or ``None`` where the
-    kernel leaves the table to SciPy."""
-    t = _np.ascontiguousarray(tables, dtype=_np.int64)
-    m = len(t)
-    out = [None] * m
-    if m == 0:
+    """Return one Fisher p-value or ``None`` per row of an ``m × 4`` integer array.
+
+    Each row represents ``[[a, b], [c, d]]`` and must contain non-negative counts.
+    ``None`` delegates that row to SciPy. It covers unsupported SciPy versions, grand totals
+    above ``2**26``, and two-sided comparisons the Rust planner cannot resolve safely.
+    """
+    if alternative not in _ALTS:
+        raise ValueError(f"alternative must be one of {_ALTS}")
+    t = _np.asarray(tables)
+    if t.shape in ((0,), (0, 4)):
+        return []
+    if t.ndim != 2 or t.shape[1] != 4 or t.dtype.kind not in "iu" or (t < 0).any():
+        raise ValueError("tables must be an m x 4 integer array of non-negative counts")
+    out = [None] * len(t)
+    if _deps() != _DEPS or not enabled():
         return out
+
+    # Filter each cell before conversion and addition so uint64 and int64 counts never wrap.
+    keep = _np.flatnonzero((t <= _rs.MAX_TOTAL).all(axis=1))
+    t = t[keep].astype(_np.int64, copy=False)
+    within = t.sum(axis=1) <= _rs.MAX_TOTAL
+    for i, v in zip(keep[within].tolist(), _fisher_pvalues(t[within], alternative)):
+        out[i] = v
+    return out
+
+
+def _fisher_pvalues(t, alternative):
+    out = [None] * len(t)
     a, b, c, d = t[:, 0], t[:, 1], t[:, 2], t[:, 3]
     n1, n2, n = a + b, c + d, a + c
     tot = n1 + n2
@@ -155,9 +190,8 @@ def fisher_pvalues(tables, alternative="two-sided"):
     pexact = _np.atleast_1d(_HG.pmf(a, tot, n1, n)).astype(_np.float64, copy=False)
     codes, guess = _rs.plan(t[live], pexact)
     res = [None] * len(live)
-    for code in (1,):
-        for j in _np.flatnonzero(codes == code).tolist():
-            res[j] = 1.0
+    for j in _np.flatnonzero(codes == 1).tolist():
+        res[j] = 1.0
     low = _np.flatnonzero((codes == 2) | (codes == 3))
     if len(low):
         plower = list(_np.atleast_1d(_HG.cdf(a[low], tot[low], n1[low], n[low])))
@@ -199,7 +233,7 @@ def _selftest():
     tabs += rng.integers(0, 3000, (15, 4)).tolist()
     seen = set()
     for alt in _ALTS:
-        got = fisher_pvalues(_np.array(tabs), alt)
+        got = _fisher_pvalues(_np.array(tabs, dtype=_np.int64), alt)
         for tab, g in zip(tabs, got):
             if g is None:
                 continue
@@ -212,7 +246,10 @@ def _selftest():
 def enabled():
     """True if SciPy's code is the checked version and the self-test passed (computed once)."""
     if "ok" not in _STATE:
-        _STATE["ok"] = _source_ok() and _selftest()
+        try:
+            _STATE["ok"] = _source_ok() and _selftest()
+        except Exception:
+            _STATE["ok"] = False
     return _STATE["ok"]
 
 
@@ -223,16 +260,15 @@ def run(self, ctx):
     calc = ctx.calc_pvalue
     study_n, pop_n = ctx.study_n, ctx.pop_n
     alt = _alternative(calc)
-    if (alt is None or type(study_n) is not int or type(pop_n) is not int
+    if (alt is None or not _goatools_source_ok("classic") or type(study_n) is not int or type(pop_n) is not int
             or not 0 <= study_n <= pop_n <= _rs.MAX_TOTAL or not enabled()):
         return _UP_RUN(self, ctx)
     goids = list(ctx.goids)
     go2studyitems, go2popitems = ctx.go2studyitems, ctx.go2popitems
     empty = set()
     keys = [(len(go2studyitems.get(g, empty)), len(go2popitems.get(g, empty))) for g in goids]
-    store = _CACHE.get(calc)
-    if store is None:
-        store = _CACHE[calc] = {}
+    alternatives = _CACHE.setdefault(calc, {})
+    store = alternatives.setdefault(alt, {})
     todo = list(dict.fromkeys(k for k in keys if (k[0], study_n, k[1], pop_n) not in store))
     if todo:
         tabs = _np.array([(s, study_n - s, p - s, pop_n - p - study_n + s) for s, p in todo], dtype=_np.int64)
@@ -254,7 +290,8 @@ def _plain(d):
 
 
 def get_terms(desc, geneset, assoc, obo_dag, log):
-    if not (_plain(assoc) and _plain(obo_dag)) or _ratio.defaultdict is not _collections.defaultdict:
+    if (not _goatools_source_ok("terms") or not _plain(assoc) or type(obo_dag) is not _GODag
+            or _ratio.defaultdict is not _collections.defaultdict):
         return _UP_GET_TERMS(desc, geneset, assoc, obo_dag, log)
     _ratio._chk_gene2go(assoc)
     term2itemids = _ratio.defaultdict(set)

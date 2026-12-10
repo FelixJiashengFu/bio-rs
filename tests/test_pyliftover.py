@@ -142,3 +142,27 @@ def test_install_uninstall():
     finally:
         br.uninstall()
     assert UpLO.convert_coordinate is UP_CONVERT
+
+
+def test_batch_validation_and_empty_inputs():
+    up, fast = make(synthetic_chain_file(5))
+    chain = up.chain_file.chains[0]
+    chrom, pos = chain.source_name, chain.blocks[0][0]
+    assert fast.convert_coordinates(chrom.encode(), [[pos]]) == [up.convert_coordinate(chrom, pos)]
+    assert fast.convert_coordinates(chrom, []) == []
+    assert all(a.size == 0 for a in fast.lift_array(chrom.encode(), []).values())
+    for positions in (np.array([2**64 - 1], dtype=np.uint64), [-2**63], [2**53]):
+        with pytest.raises(ValueError, match="coordinate outside"):
+            fast.convert_coordinates(chrom, positions)
+        with pytest.raises(ValueError, match="coordinate outside"):
+            fast.lift_array("unknown", positions)
+    with pytest.raises(ValueError, match="different lengths"):
+        fast.convert_coordinates([chrom], [pos, pos])
+    assert fast.convert_coordinate("\ud800", pos) is None
+
+
+def test_native_out_of_range_coordinate_is_a_value_error():
+    _, fast = make(synthetic_chain_file(5))
+    chrom = fast.chain_file.chains[0].source_name
+    with pytest.raises(ValueError, match="coordinate outside"):
+        br.index_for(fast).convert_coordinate(chrom, -2**63, True)

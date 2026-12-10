@@ -46,6 +46,21 @@ def test_duplicate_and_missing_labels():
     same(UP(t, False), bt.distance_matrix(t, False))
 
 
+def test_leaf_labels_truth_protocol_uses_upstream():
+    class Alternating:
+        def __init__(self):
+            self.calls = 0
+
+        def __bool__(self):
+            self.calls += 1
+            return self.calls % 2 == 1
+
+    t = treeswift.read_tree_newick("(a:1,b:2,c:3);")
+    ref, fast = Alternating(), Alternating()
+    same(UP(t, ref), bt.distance_matrix(t, fast))
+    assert ref.calls == fast.calls == 3
+
+
 def test_fallbacks_and_single_node():
     t = tree(5, n=30)
     for nd in t.traverse_postorder():

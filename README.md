@@ -1,398 +1,200 @@
-<div align="center">
+# bio-rs
 
-<img src="docs/assets/logo.svg" width="96" alt="bio-rs logo">
+**English** · [简体中文](README.zh-CN.md) · [Usage guide](docs/USAGE.md) · [Benchmark results](bench/RESULTS.md) · [Library catalog](docs/LIBRARIES.md)
 
-<h1>bio-rs</h1>
+[![CI](https://github.com/FelixJiashengFu/bio-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/FelixJiashengFu/bio-rs/actions/workflows/ci.yml)
 
-<p><b>Rust (PyO3) and linear-time Python acceleration for the biology stack</b><br>
-Bit-exact numerical parity · 334 libraries triaged · 21 accelerated up to 629× · First-principles mathematical &amp; physical derivations</p>
+bio-rs accelerates selected operations in existing Python biology libraries. It uses Rust through PyO3 for tight loops and array operations, and pure Python where a better algorithm is enough. Most adapters let you keep calling the upstream library. Several also expose direct functions or NumPy array APIs.
 
-<p>
-  <a href="docs/LIBRARIES.md"><img alt="catalog 334 libraries" src="https://img.shields.io/badge/catalog-334%20libraries-0f766e?style=flat-square"></a>
-  <a href="#libraries-at-a-glance"><img alt="accelerated 21 packages" src="https://img.shields.io/badge/accelerated-21%20packages-ea580c?style=flat-square"></a>
-  <a href="#architecture--safety"><img alt="rust crates 15" src="https://img.shields.io/badge/rust%20crates-15-c2410c?style=flat-square"></a>
-  <a href="docs/MATH_AND_PHYSICS.md"><img alt="parity bit-exact IEEE-754" src="https://img.shields.io/badge/parity-bit--exact%20IEEE--754-15803d?style=flat-square"></a>
-  <img alt="python 3.10 plus" src="https://img.shields.io/badge/python-3.10%2B-2563eb?style=flat-square">
-  <a href=".github/workflows/ci.yml"><img alt="CI rust math lint" src="https://img.shields.io/badge/CI-rust%20%2B%20math%20%2B%20lint-0d9488?style=flat-square"></a>
-</p>
+| If you need to… | Start here | What you get |
+| --- | --- | --- |
+| Read Newick trees or compute distances | [Tree workflows](docs/USAGE.md#树与本体--trees-and-ontologies) | Parsed nodes, or a labeled matrix of branch-length sums |
+| Map coordinates or read variant records | [Coordinate and VCF workflows](docs/USAGE.md#基因组坐标与变异文件--coordinates-and-variant-files) | Ordered coordinate hits, best-hit arrays, or decoded sample fields |
+| Analyze neighbors, enrichment, or object tracks | [Statistics and tracking](docs/USAGE.md#统计与轨迹--statistics-and-tracking) | Jaccard weights, Fisher p-values, or track and lineage tables |
+| Query structure coordinates or write mmCIF | [Structure workflows](docs/USAGE.md#结构坐标和-mmcif--structure-coordinates-and-mmcif) | Atoms within a radius, or serialized mmCIF text |
 
-<p><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
+## Install from source
 
-<p>
-  <a href="#what-this-is">What This Is</a> ·
-  <a href="#quick-start">Quick Start</a> ·
-  <a href="#benchmarks-at-a-glance">Benchmarks</a> ·
-  <a href="#mathematical--physical-foundations">Math &amp; Physics</a> ·
-  <a href="#architecture--safety">Architecture</a> ·
-  <a href="#libraries-at-a-glance">Libraries (21 + 28)</a> ·
-  <a href="#catalog-triage-334-libraries">Triage (334)</a> ·
-  <a href="#per-library-engineering-notes">Notes</a> ·
-  <a href="#testing-verification--license">Testing &amp; License</a>
-</p>
+The package metadata currently says **0.1.0**. On 2026-12-10, GitHub had no release tags and PyPI returned 404 for `bio-rs`, `bio-rs-gpl`, and `bio-rs-gpl3`. Build from this repository.
 
-<img src="docs/assets/hero-preview.svg" width="880" alt="bio-rs overview: top 10 measured bit-exact speed-ups on log10 scale, drop-in install() API, and core mathematical and physical invariants">
-
-<sub>Left: headline bit-exact speed-ups (log₁₀ scale) from <code>bench/RESULTS.md</code> across Rust/PyO3 kernels and <i>O</i>(<i>n</i>²) → <i>O</i>(<i>n</i>) algorithmic fixes. Right: zero-friction <code>install()</code> patching and first-principles invariants verified in <code>scripts/verify_math.py</code>.</sub>
-
-</div>
-
----
-
-## What This Is
-
-**`bio-rs`** is the biology companion of [chem-rs](https://github.com/FelixJiashengFu/chem-rs), [thermokin-rs](https://github.com/FelixJiashengFu/thermokin-rs), and [sno-rs](https://github.com/FelixJiashengFu/sno-rs). Starting from a systematic catalog of **334 biology Python libraries** ([`docs/LIBRARIES.md`](docs/LIBRARIES.md), [`docs/ROADMAP.md`](docs/ROADMAP.md)), it profiles candidate bottlenecks, isolates the kernels genuinely bound by pure-Python loops or $`O(n^2)`$ pathologies, and accelerates them in Rust (`PyO3` + `rayon`) or linear-time Python.
-
-| What you want to do | Entry point | What it gives you |
-|---|---|---|
-| **Speed up existing Python biology code in place** | `from bio_rs import <lib>; <lib>.install()` | Drop-in patches + faster array APIs across 16 permissive modules |
-| **Accelerate GPL-2.0 / GPL-3.0 libraries cleanly** | [`bio-rs-gpl`](gpl/) (`propy`) · [`bio-rs-gpl3`](gpl3/) (`baltic`, `peptides`, `toytree`, `treeswift`) | Separate pure-Python adapter wheels calling generic permissive kernels |
-| **Study the mathematical & physical derivations** | [`docs/MATH_AND_PHYSICS.md`](docs/MATH_AND_PHYSICS.md) · [`scripts/verify_math.py`](scripts/verify_math.py) | Step-by-step proofs for every kernel + 19 automated numerical checks |
-| **Browse the full 334-library triage** | [`docs/LIBRARIES.md`](docs/LIBRARIES.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md) | Tier assignments (`R`, `A`, `B`, `C`, `D`, `E`), 6 batches & verdicts |
-
-Three non-negotiable engineering principles:
-
-1. **Bit-exact parity**: Every port is checked against the unmodified upstream library on identical inputs and produces **identical** outputs — same IEEE-754 bits, ordering, exceptions, and PRNG state (`verify_math.py`, `tests/`). Any unsupported edge input falls back transparently to upstream.
-2. **Evidence-based triage**: 49 Tier-A/candidate libraries were benchmarked and inspected: **21** were accelerated (up to **629×**), while **28** were intentionally left alone because runtime already sits inside C, C++, Cython, Numba, or SciPy/LAPACK.
-3. **Strict license & runtime hygiene**: The main wheel is permissively licensed; copyleft adapters stay isolated in `gpl/` and `gpl3/`; hybrid wrappers guard activation with SHA-256 AST source fingerprints, self-tests, and `fork()`-safe Rayon pool checks.
-
----
-
-## Quick Start
+You need **CPython 3.10 or later**, **Rust 1.85 or later** and the platform's native linker. The main wheel requires NumPy ≥1.24. Install the upstream package for each adapter you use. The Python parity environment below uses CPython 3.12 and the direct dependency versions in [tests/requirements-parity.txt](tests/requirements-parity.txt).
 
 ```bash
-pip install maturin
-maturin develop --release        # build bio_rs._core from the repository root
-pip install -e gpl               # optional GPL-2.0 adapter (propy3)
-pip install -e gpl3              # optional GPL-3.0 adapters (baltic, peptides, TreeSwift, toytree)
+git clone https://github.com/FelixJiashengFu/bio-rs.git
+cd bio-rs
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install "maturin>=1.9.4,<2" dendropy newick
+maturin develop --release --locked
+python -c "import bio_rs; print(bio_rs.__version__)"
 ```
 
-Each module exposes `install()` / `uninstall()` to patch upstream in place, alongside new zero-overhead array entry points (`dendropy.patristic_matrix`, `pyliftover.LiftOver.lift_array`, `treeswift.distance_matrix_array`):
+On Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1` and use the MSVC build tools for the Rust MSVC target. The wheel produced by a local build targets its build platform.
+
+To build a wheel for another environment on the same platform:
+
+```bash
+maturin build --release --locked --out dist
+python -m pip install dist/bio_rs-*.whl
+```
+
+Select the matching wheel by filename if `dist/` contains wheels from multiple builds. The native extension uses CPython's stable ABI from 3.10. The NumPy API and upstream package behavior are still checked separately.
+
+The optional adapter distributions are built separately. Install the main package first, then the source directory and upstream packages you need:
+
+```bash
+python -m pip install ./gpl propy3
+python -m pip install ./gpl3 baltic peptides toytree treeswift
+```
+
+## Quickstart
+
+Call the array API directly to keep the rest of the process on the upstream implementation. This example checks a distance against the sum of branch lengths connecting two tips.
 
 ```python
-from bio_rs import (
-    atomium, dendropy, dnachisel, eon, goatools, ihm, laptrack,
-    modlamp, newick, obonet, phenograph, pyliftover, pyvcf, pyvolve, sigprofiler, vcfpy,
-)
+import dendropy
+from bio_rs import dendropy as fast
 
-# Phylogenetics, ontologies & trees
-dendropy.install()                          # SES-MPD/MNTD null models in Rust (217x)
-taxa, D = dendropy.patristic_matrix(tree)   # dense patristic distance matrix (629x)
-newick.install()                            # Rust tokenizer & subtree splitter (8.2x)
-obonet.install()                            # exact Python-re OBO tag scanner (5.4x)
-
-# Epidemics & molecular evolution
-eon.install()                               # Gillespie_SIR / Gillespie_SIS in Rust (469x-470x)
-pyvolve.install()                           # CTMC site-evolution loop + NumPy RNG (8.4x-14x)
-
-# Peptides, genomics, single-cell, variants & structure
-modlamp.install()                           # autocorr/crosscorr, arc, isoelectric_point (22x-112x)
-goatools.install()                          # certified Fisher plans + Rust get_terms (1.5x-4.1x)
-phenograph.install()                        # parallel Jaccard kNN graph in Rust (8.9x-42x)
-dnachisel.install()                         # codon usage, hairpins & canonical k-mers (2.2x-6.2x)
-laptrack.install()                          # pandas-free tracking & lineage tables (6.8x-20x)
-atomium.install()                           # linear-time ball query without N x N matrix (10x-19x)
-pyliftover.install()                        # centered interval tree + batch/array lift (2.2x-19x)
-sigprofiler.install()                       # dict-backed SBS/DBS/ID count matrices (5.7x)
-ihm.install()                               # Rust mmCIF loop row formatter (2.3x)
-pyvcf.install(); vcfpy.install()            # Rust FORMAT/genotype sample columns (2.1x-3.4x)
-
-# Isolated copyleft packages
-from bio_rs_gpl import propy                # GPL-2.0: 20x20 pair-table PseAAC (50x)
-from bio_rs_gpl3 import baltic, peptides, toytree, treeswift  # GPL-3.0
-propy.install(); baltic.install(); peptides.install(); toytree.install()
-leaves, D = treeswift.distance_matrix_array(tree)
+tree = dendropy.Tree.get(data="((A:1,B:2):1,C:4);", schema="newick")
+taxa, distances = fast.patristic_matrix(tree)
+index = {taxon.label: i for i, taxon in enumerate(taxa)}
+assert distances[index["A"], index["B"]] == 3.0
+assert distances[index["A"], index["C"]] == 6.0
+assert distances.shape == (3, 3)
 ```
 
----
+A dense `float64` result uses `8 × n²` bytes for the array alone. At 10,000 tips that is about 763 MiB. Keep the returned row and column order with the matrix when exporting it.
 
-## Benchmarks at a Glance
+Use a process-wide patch when existing callers should continue to use the upstream API:
 
-<div align="center">
-<img src="docs/assets/benchmarks-speedup.svg" width="900" alt="Benchmark speed-up across all 21 accelerated libraries in bio-rs">
-</div>
+```python
+import newick
+from bio_rs import newick as fast
 
-Measured with `python bench/run_benchmarks.py` (best of 3 interleaved rounds, Python 3.13.18, NumPy 2.5.5, 4-vCPU Linux x86-64 VM, `--release` build, 2026-11-27). Raw logs: [`bench/RESULTS.md`](bench/RESULTS.md).
-
-| Library | Benchmark | Upstream | `bio-rs` | Speed-up |
-|---|---|---|---|---|
-| **pyliftover 0.4.1** | `convert_coordinate` × 200,000 queries | 1.17 s | 0.541 s | **2.2×** |
-| | `convert_coordinates` batch × 200,000 *(new)* | 1.33 s | 0.166 s | **8.0×** |
-| | `lift_array` NumPy best-hit lift × 200,000 *(new)* | 1.09 s | 0.0577 s | **18.9×** |
-| **DendroPy 5.1.3** | `phylogenetic_distance_matrix`, 1,500 taxa (exact dicts) | 8.28 s | 6.28 s | **1.3×** |
-| | `patristic_matrix`, 1,500 taxa *(new)* | 8.73 s | 0.0139 s | **629.0×** |
-| | SES-MPD null model, 200 taxa × 3 communities × 1,000 reps | 17.0 s | 0.0785 s | **216.7×** |
-| **obonet 1.3** | `get_sections` (`read_obo`), 360,126 lines | 1.27 s | 0.234 s | **5.4×** |
-| **newick 1.11** | `loads`, 20,000 leaves | 0.622 s | 0.0758 s | **8.2×** |
-| **vcfpy 0.14** | `Reader`, 5,000 records × 100 samples | 2.72 s | 0.796 s | **3.4×** |
-| **PyVCF3 1.0.4** | `vcf.Reader`, 5,000 records × 100 samples | 2.11 s | 1.01 s | **2.1×** |
-| **Pyvolve 1.1** | `Evolver`, 50 taxa × 2,000 nucleotide sites | 2.11 s | 0.148 s | **14.2×** |
-| | `Evolver`, 50 taxa × 300 codons (`GY`, $`\omega=0.5`$) | 0.505 s | 0.0604 s | **8.4×** |
-| **modlAMP 4.3.3** | `calculate_crosscorr(7)`, `pepcats`, 3,000 peptides | 0.451 s | 0.0111 s | **40.7×** |
-| | `calculate_crosscorr(7)`, `z5` (4-core joblib upstream) | 0.422 s | 0.0097 s | **43.3×** |
-| | `calculate_autocorr(7)`, `z5`, 3,000 peptides | 0.150 s | 0.0069 s | **21.6×** |
-| | `calculate_arc()`, `peparc`, 3,000 peptides | 0.700 s | 0.0143 s | **48.9×** |
-| | `GlobalDescriptor.isoelectric_point()`, 3,000 peptides | 0.306 s | 0.0027 s | **111.8×** |
-| **PhenoGraph 1.5.7** | `jaccard_kernel` (`n_jobs=1`), 20,000 cells, $`k=30`$ | 4.33 s | 0.104 s | **41.7×** |
-| | `parallel_jaccard_kernel` (default multiprocessing) | 1.28 s | 0.144 s | **8.9×** |
-| **GOATOOLS 1.6.9** | `run_study`, 20k genes, 44.55k GO IDs, 400-gene (two-sided) | 5.68 s | 1.85 s | **3.1×** |
-| | `run_study`, 400-gene study, `alternative='greater'` | 1.75 s | 1.20 s | **1.5×** |
-| | `run_study`, 2,000-gene study (two-sided) | 8.62 s | 2.08 s | **4.1×** |
-| | `get_terms`, 20,000-gene population | 1.69 s | 0.862 s | **2.0×** |
-| **SigProfilerMG 1.6** | `SigProfilerMatrixGeneratorFunc`, 10 samples × 200k variants | 10.7 s | 1.88 s | **5.7×** |
-| **DNA Chisel 3.2.16** | `optimize()`, 3,000 codons, `CodonOptimize` + `AvoidHairpins` | 19.3 s | 3.13 s | **6.2×** |
-| | `optimize()`, 3,000 codons, `AvoidHairpins` | 3.87 s | 1.67 s | **2.3×** |
-| | `optimize()`, 3,000 codons, `UniquifyAllKmers(10)` | 22.8 s | 10.3 s | **2.2×** |
-| **LapTrack 0.17.1** | `predict_dataframe`, 200 frames × 150 cells (28,513 detections) | 14.2 s | 1.27 s | **11.2×** |
-| | `predict` (coordinates only), same data | 3.74 s | 0.548 s | **6.8×** |
-| | `tree_to_dataframe`, same data | 11.3 s | 0.568 s | **19.9×** |
-| **atomium 1.0.11** | `Atom.nearby_atoms(8)` × 5 calls, 4,152 atoms | 0.360 s | 0.036 s | **10.0×** |
-| | `Atom.nearby_atoms(8)` × 5 calls, 8,303 atoms | 1.46 s | 0.078 s | **18.7×** |
-| **python-ihm 2.13** | `dumper.write` to mmCIF, 40,000 atoms | 0.777 s | 0.344 s | **2.3×** |
-| **EoN 2.0** | `Gillespie_SIR`, 10,000 nodes | 12.5 s | 0.0266 s | **468.7×** |
-| | `Gillespie_SIS`, 2,000 nodes, `tmax=5` | 1.85 s | 0.0039 s | **470.4×** |
-| **propy3 2.0.1** *(GPL-2)* | `GetALL`, 500-residue protein | 3.02 s | 0.0598 s | **50.4×** |
-| **TreeSwift 1.1** *(GPL-3)* | `distance_matrix` (dict), 2,000 leaves | 1.12 s | 0.491 s | **2.3×** |
-| | `distance_matrix_array` *(new)*, 2,000 leaves | 1.05 s | 0.0245 s | **42.9×** |
-| **toytree 3.0** *(GPL-3)* | `toytree.tree(newick)`, 20,000 tips | 63.2 s | 0.493 s | **128.3×** |
-| **baltic 1.0** *(GPL-3)* | `make_tree`, 20,000 tips | 1.02 s | 0.169 s | **6.1×** |
-| | `sort_branches` (layout), 20,000 tips | 1.82 s | 0.201 s | **9.1×** |
-| **peptides 0.5** *(GPL-3)* | `Peptide.descriptors()`, 300 peptides × 300 aa | 0.952 s | 0.0235 s | **40.5×** |
-
----
-
-## Mathematical & Physical Foundations
-
-> **Full Step-by-Step Treatise**: [**`docs/MATH_AND_PHYSICS.md`**](docs/MATH_AND_PHYSICS.md) derives every theorem, physical conservation law, and error bound across all 8 computational domains, backed by 19 automated numerical checks in [`scripts/verify_math.py`](scripts/verify_math.py).
-
-<div align="center">
-<img src="docs/assets/biophysics-derivation-plots.svg" width="920" alt="Three-panel computed validation plots: peptide electrostatics and fluctuation variance, alpha-helical wheel Z_18 projection, and hypergeometric log-concavity with certified guard band">
-</div>
-
-### 1. Epidemic Master Equation, Competing Risks & 256-Layer Ziggurat (`br-eon`, `br-nprandom`)
-
-On a contact graph $`G=(V,E)`$ with infected set $`\mathcal{I}`$ and active transmission frontier $`\mathcal{E}_{SI} = \{(u,v)\in E : \sigma_u=I,\; \sigma_v=S\}`$, total propensity is $`\Lambda(\boldsymbol{\sigma}) = \gamma\lvert\mathcal{I}\rvert + \tau\lvert\mathcal{E}_{SI}\rvert`$. Solving the memoryless survival ODE $`dS/d(\Delta t) = -\Lambda S`$ gives the exact waiting-time and competing-risks selection laws:
-
-```math
-\Delta t \sim \mathrm{Exp}\!\left(\frac{1}{\Lambda}\right), \qquad
-\Pr(\text{recovery}) = \frac{\gamma\lvert\mathcal{I}\rvert}{\Lambda}, \qquad
-R_0^{\mathrm{SIR}} = \frac{\tau}{\tau + \gamma}\frac{\langle k^2\rangle - \langle k\rangle}{\langle k\rangle}.
+text = "(A:1,B:2)Root;"
+expected = newick.loads(text)[0].newick
+fast.install()
+try:
+    actual = newick.loads(text)[0].newick
+    assert actual == expected
+finally:
+    fast.uninstall()
 ```
 
-`br-eon`'s `ListDict` executes $`O(1)`$ swap-with-last removals while `br-nprandom` drives NumPy's `bitgen_t` stream bit-identically via **Marsaglia–Tsang's 256-layer Ziggurat** ($`v = (r+1)e^{-r}`$ at `ZIGGURAT_EXP_R = 7.69711747013105`) and **Lemire's division-free bounded integers**, cutting complexity from $`O(N^2\langle k\rangle)`$ to $`O(N\langle k\rangle)`$ (**469×–470×**).
+Call `install()` during application startup, before starting workers or taking references such as `from newick import loads`. Patch–restore affects other callers in the same process. For a comparison, record the upstream result before installing, then compare the values, shapes, order, and exceptions your application relies on.
 
-### 2. CTMC Molecular Evolution & Detailed Balance (`br-pyvolve`)
-
-Along each branch of length $`t`$, nucleotide/codon states evolve under the Kolmogorov forward equation $`\mathbf{P}(t) = \exp(\mathbf{Q}t)`$ normalized to one expected substitution per unit length ($`-\sum_i \pi_i Q_{ii} = 1`$), with time-reversible detailed balance $`\pi_i Q_{ij} = \pi_j Q_{ji}`$ ensuring spectral symmetry $`\mathbf{S} = \boldsymbol{\Pi}^{1/2}\mathbf{Q}\boldsymbol{\Pi}^{-1/2} = \mathbf{S}^\top`$. `br-pyvolve` runs the exact left-to-right cumulative-sum draw $`\min\{i : \sum_{j=0}^i P_{x_s,j}(t) \ge u\}`$ directly on the branch matrix (**8.4×–14.2×**).
-
-### 3. Peptide Electrostatics, Fluctuation–Dissipation & Helical Group $`\mathbb{Z}_{18}`$ (`br-modlamp`, `propy3`)
-
-Treating each ionizable residue as a grand-canonical Fermi–Dirac proton site with `br-modlamp`'s exact CRC $`\mathrm{p}K_a`$ constants, differentiating net charge $`Q(\mathrm{pH})`$ yields the exact statistical-mechanical **fluctuation–dissipation identity**:
-
-```math
--\frac{dQ}{d\,\mathrm{pH}} \;=\; (\ln 10)\sum_g n_g\,p_g(\mathrm{pH})\bigl(1 - p_g(\mathrm{pH})\bigr) \;=\; (\ln 10)\,\mathrm{Var}(Q) \;>\; 0,
-```
-
-proving strict monotonicity and uniqueness of the isoelectric point $`Q(\mathrm{pI}) = 0`$ (e.g., Magainin-2 free $`\mathrm{pI}=10.69`$, amidated $`\mathrm{pI}^*=11.16`$, **111.8×**). On an $`\alpha`$-helix with $`\Delta\theta = 360^\circ/3.6 = 100^\circ`$ pitch ($`\gcd(100,360)=20^\circ`$), inverting $`5r \equiv m \pmod{18}`$ via $`5 \cdot 11 \equiv 1 \pmod{18}`$ algebraically derives `br-modlamp::ORDER` ($`r \equiv 11m \pmod{18}`$, **48.9×**). Meanwhile `bio-rs-gpl` factors `propy3` PseAAC sums through a $`20\times 20`$ lookup table (**50.4×**).
-
-### 4. Tree Metric Geometry & Community Null Models (`br-dendropy`, `br-trees`, `toytree`, `baltic`)
-
-On any additive tree metric obeying Buneman's four-point condition, a bottom-up post-order traversal partitions unordered leaf pairs uniquely by their lowest common ancestor $`\sum_{k}\sum_{a<b}\lvert L(c_a)\rvert\lvert L(c_b)\rvert = \binom{\lvert L\rvert}{2}`$ (**629.0×** for `patristic_matrix`), while `br-dendropy::null_model` composes $`S_n`$ taxon permutations in $`O(n)`$ per replicate via `next[p[i]] = s[i]` (**216.7×**). Pure-Python $`O(n^2)\to O(n)`$ fixes eliminate hash collisions on `repr(node)` in `toytree` (**128.3×**) and suffix string copies in `baltic` (**6.1×–9.1×**).
-
-### 5. Hypergeometric Log-Concavity & Certified Error Bounds (`br-fisher`, `GOATOOLS`)
-
-The exact adjacent ratio $`R(k) = \frac{(n_1-k)(n-k)}{(k+1)(n_2-n+k+1)}`$ is strictly decreasing in $`k`$, proving strict log-concavity and exact mode $`k^* = \lfloor \frac{(n+1)(n_1+1)}{N+2}\rfloor`$. `br-fisher::Ladder` accumulates log-ratios with Higham-style running rounding error bound ($`u = 2^{-52}`$):
-
-```math
-e_j = e_{j-1} + u\bigl(1 + \lvert t_j\rvert\bigr) + u\,\lvert\hat{s}_j\rvert, \qquad
-\lvert\hat{s}_j\rvert > 10^{-7} + 2\,e_j \;\implies\; \text{zero branch flip}.
-```
-
-Across 40,166 random comparisons in `verify_math.py`, actual error never exceeded $`0.3215\,e_j`$, avoiding Boost PMF binary-search probes (**4.1×** `run_study`).
-
-### 6. Spatial Queries, Brownian LAP & Bit-Exact Summation (`atomium`, `LapTrack`, `PhenoGraph`, `br-core`)
-
-- **Euclidean ball $`B_r(\mathbf{x}_0)`$ (`atomium`, 18.7×)**: Replacing `cdist(tile(x0, [N,1]), X)` with `cdist(x0[None,:], X)[0]` collapses memory $`8N^2 \to 8N`$ ($`12.84\text{ GiB} \to 324.4\text{ KiB}`$ at $`N=41{,}520`$).
-- **Brownian LAP (`LapTrack`, 19.9×)** & **Steinhaus Jaccard (`PhenoGraph`, 41.7×)**: Maximizing isotropic Gaussian propagator likelihood reduces exactly to squared-displacement Linear Assignment; sorted two-pointer merge counts shared $`k`$-NNs for the Steinhaus metric $`w_{ij} = s_{ij}/(2k - s_{ij})`$.
-- **Bit-exact arithmetic (`br-core`)**: Branchless `PySum` reproduces CPython ≥ 3.12's Neumaier compensation and mixed `int`/`float` phase transition, while `numpy_sum` mirrors NumPy's 8-lane pairwise tree summation ($`O(u\log_2 n)`$ error).
-
----
-
-## Architecture & Safety
+## How the packages fit together
 
 ```mermaid
 flowchart LR
-    U["User Code · Python Call<br/>bio_rs / bio_rs_gpl / bio_rs_gpl3"] --> G{"AST Fingerprint &amp;<br/>Self-Test Guard"}
-    G -->|"Verified &amp; in fast-path domain"| R{"Dispatch Target"}
-    G -->|"Edge input / modified upstream"| FB["Transparent Fallback<br/>Original Upstream Function"]
-    R -->|"15 crates/br-* (MIT/Apache/BSD)"| RS["Rust PyO3 (_core)<br/>Fork-safe Rayon + br-core numerics"]
-    R -->|"Algorithmic O(n²) → O(n)"| PY["Linear-Time Pure Python<br/>atomium · laptrack · sigprofiler"]
-    R -->|"Isolated Copyleft Adapters"| GPL["bio-rs-gpl (GPL-2) &amp; bio-rs-gpl3 (GPL-3)<br/>Calls generic br-core / br-trees kernels"]
+    A["Python application"] --> B["Direct bio_rs API"]
+    A --> C["Upstream library with optional patch"]
+    C --> D["Input and compatibility checks"]
+    D --> E["Upstream implementation"]
+    D --> F["Python adapter"]
+    B --> F
+    F --> G["Pure-Python algorithm"]
+    F --> H["bio_rs._core · PyO3 bridge"]
+    H --> I["crates/br-* · Rust kernels"]
+    J["Optional GPL adapter wheels"] --> H
 ```
 
-| Path | Role & Contents |
-|---|---|
-| [`crates/br-*`](crates/) | 15 self-contained Rust crates (`br-core` shared numerics + 14 library kernels), each retaining its upstream permissive licence |
-| [`python/`](python/) | PyO3 cdylib `bio_rs._core` (`abi3-py310`), fork-safe Rayon guard (`par.rs`), and drop-in `bio_rs` Python modules |
-| [`gpl/`](gpl/) · [`gpl3/`](gpl3/) | Isolated GPL-2.0 (`bio-rs-gpl`) and GPL-3.0 (`bio-rs-gpl3`) pure-Python adapters; never imported by the main wheel |
-| [`scripts/`](scripts/) | [`gen_charts.py`](scripts/gen_charts.py) (SVG plots), [`verify_math.py`](scripts/verify_math.py) (19 numerical checks), [`check_math.mjs`](scripts/check_math.mjs) (MathJax linter) |
-| [`tests/`](tests/) · [`bench/`](bench/) | Bit-exact parity test suites against all 21 upstreams + reproducible benchmark runner & [`RESULTS.md`](bench/RESULTS.md) |
-| [`docs/`](docs/) · [`licenses/`](licenses/) | [`MATH_AND_PHYSICS.md`](docs/MATH_AND_PHYSICS.md) (+ `.zh-CN.md`), [`LIBRARIES.md`](docs/LIBRARIES.md), [`ROADMAP.md`](docs/ROADMAP.md), full upstream licences |
+| Path | Responsibility |
+| --- | --- |
+| [`python/bio_rs/`](python/bio_rs/) | Public wrappers, optional upstream imports, patch installation and fallback |
+| [`python/src/`](python/src/) | PyO3 bindings, NumPy conversion, and the process check for Rayon |
+| [`crates/`](crates/) | 15 Rust kernel crates with algorithm-level tests |
+| [`gpl/`](gpl/) and [`gpl3/`](gpl3/) | Separate GPL adapter distributions |
+| [`tests/`](tests/) and [`bench/`](bench/) | Upstream comparisons, edge cases, timing fixtures, and measured results |
 
----
+Some wrappers gate individual fast paths on upstream source fingerprints or parity self-tests. Others dispatch based on types, shapes, or supported options. Check the adapter before upgrading a dependency and use `enabled()` where that adapter provides it. Several Rayon-backed bindings use a serial path in a forked child when the pool was initialized in the parent. The Python parity job includes a fork regression on Linux.
 
-<!-- libraries:begin -->
-## Libraries at a Glance
+## Libraries at a glance
 
-What each of the 49 profiled libraries in `bio-rs` does, and what `bio-rs` changed (or why it stayed untouched). The remaining 285 catalogued libraries are documented one line each in [`docs/LIBRARIES.md`](docs/LIBRARIES.md).
+The version column lists builds from the CPython 3.12 parity environment. Activation and input coverage vary by entry point. Examples and output contracts are in the [usage guide](docs/USAGE.md).
 
-### Accelerated (21)
+| Upstream package | Tested version | Adapter and scope |
+| --- | --- | --- |
+| DendroPy | 5.1.3 | `bio_rs.dendropy` — distance-matrix compilation, community statistics, direct `patristic_matrix(tree)` |
+| newick | 1.11.0 | `bio_rs.newick` — tokenization and tree loading |
+| obonet | 1.4.0 | `bio_rs.obonet` — OBO stanza parsing and tagged fields |
+| pyliftover | 0.4.1 | `bio_rs.pyliftover` — scalar lookup, `convert_coordinates`, and `lift_array` |
+| vcfpy | 0.14.2 | `bio_rs.vcfpy` — supported FORMAT and sample-field decoding |
+| PyVCF3 | 1.0.4 | `bio_rs.pyvcf` — sample decoding in the upstream `vcf` module |
+| GOATOOLS | 1.6.9 | `bio_rs.goatools` — annotation grouping and Fisher exact-test helpers |
+| PhenoGraph | 1.5.7 | `bio_rs.phenograph` — Jaccard shared-neighbor weights |
+| LapTrack | 0.17.1 | `bio_rs.laptrack` — gap closing, split/merge candidates, and tabular conversion |
+| atomium | 1.0.11 | `bio_rs.atomium` — radius queries on eligible atom collections |
+| python-ihm | 2.13 | `bio_rs.ihm` — supported text mmCIF rows |
+| SigProfilerMatrixGenerator | 1.6.0 | `bio_rs.sigprofiler` — supported count-table updates |
+| modlAMP | 4.3.3 | `bio_rs.modlamp` — selected descriptor calculations |
+| propy3 | 2.0.1 | `bio_rs_gpl.propy` — selected descriptor calculations |
+| peptides | 0.5.0 | `bio_rs_gpl3.peptides` — selected descriptor calculations |
+| baltic | 1.0.0 | `bio_rs_gpl3.baltic` — tree parsing and layout |
+| toytree | 3.0.11 | `bio_rs_gpl3.toytree` — internal tree-update path |
+| TreeSwift | 1.1.51 | `bio_rs_gpl3.treeswift` — dictionary and dense array distances |
 
-| Library | What it is for | What `bio-rs` does | Speed-up |
-|---|---|---|---|
-| [pyliftover](https://pypi.org/project/pyliftover/) | Converts genome coordinates between assemblies using UCSC liftOver chain files (single points only); pure Python. | Rust: the chain-file interval index and its lookups; adds batch and NumPy-array calls. | **2.2–19×** |
-| [DendroPy](https://pypi.org/project/DendroPy/) | Reads, writes, simulates and analyses phylogenetic trees and character data, including community phylogenetics (SES-MPD/MNTD). | Rust: SES-MPD / SES-MNTD null models; adds dense `patristic_matrix`. | **1.3–629×** |
-| [obonet](https://pypi.org/project/obonet/) | Loads OBO-format ontologies (such as the Gene Ontology) into a NetworkX graph. | Rust: tag-line parsing (graph building stays in NetworkX). | **5.4×** |
-| [newick](https://pypi.org/project/newick/) | Reads and writes the Newick tree format (`python-newick`). | Rust: tokenising and subtree splitting in `loads` / `load` / `read`. | **8.2×** |
-| [vcfpy](https://pypi.org/project/vcfpy/) | Reads and writes VCF files (including BGZF) in pure Python, with `INFO` and `FORMAT` fields as plain dicts. | Rust: sample-column parsing (`FORMAT` values and genotypes). | **3.4×** |
-| [PyVCF3](https://pypi.org/project/PyVCF3/) | VCF v4.0/4.1 parser for Python 3; maintained fork of PyVCF (`import vcf`). | Rust: sample-column parsing (`Reader._parse_samples`). | **2.1×** |
-| [Pyvolve](https://pypi.org/project/Pyvolve/) | Simulates nucleotide, amino-acid and codon sequence evolution along a phylogeny under continuous-time Markov models. | Rust: the per-site evolution loop along each branch with NumPy-exact RNG. | **8.4–14×** |
-| [modlAMP](https://pypi.org/project/modlamp/) | Peptide and protein descriptors, sequence generation and in silico peptide design/QSAR. | Rust: auto/cross-correlation, helical-wheel arc and isoelectric-point descriptors. | **22–112×** |
-| [PhenoGraph](https://pypi.org/project/PhenoGraph/) | Graph-based clustering of high-dimensional single-cell data: k-NN graph, Jaccard weights, Louvain/Leiden communities. | Rust: counting shared neighbours for the Jaccard-weighted graph. | **8.9–42×** |
-| [GOATOOLS](https://pypi.org/project/goatools/) | Gene Ontology enrichment (Fisher tests with multiple-testing correction) and GO DAG utilities. | Rust: certified Fisher comparison plans (SciPy computes the tail p-values) and `get_terms`. | **1.5–4.1×** |
-| [SigProfilerMatrixGenerator](https://pypi.org/project/SigProfilerMatrixGenerator/) | Builds SBS, DBS and ID mutation-count matrices for mutational-signature analysis. | Pure Python: dict-backed count tables instead of pandas `.at` scalar reads and writes. | **5.7×** |
-| [DNA Chisel](https://pypi.org/project/dnachisel/) | Optimises DNA sequences under constraints and objectives (codon optimisation, sites, hairpins, GC content). | Rust: codon-usage matching, hairpin scan and canonical k-mer extraction. | **2.2–6.2×** |
-| [LapTrack](https://pypi.org/project/laptrack/) | Tracks cells or particles across frames with the LAP framework, including gap closing and split/merge. | Pure Python: array/list code replacing per-row pandas loops in tracking & `tree_to_dataframe`. | **6.8–20×** |
-| [atomium](https://pypi.org/project/atomium/) | Reads, edits and writes `.pdb`/`.cif`/`.mmtf` macromolecular structures with spatial queries. | Pure Python: `atoms_in_sphere` (`nearby_atoms`) without constructing an $`N\times N`$ distance matrix. | **10–19×** |
-| [python-ihm](https://pypi.org/project/ihm/) | Reads and writes mmCIF and BinaryCIF files for integrative/hybrid modelling (IHM). | Rust: formatting mmCIF loop rows in `ihm.dumper.write`. | **2.3×** |
-| [EoN](https://pypi.org/project/EoN/) | Simulates SIR/SIS epidemics on networks and solves ODE approximations on top of NetworkX. | Rust: exact event loops of `Gillespie_SIR` and `Gillespie_SIS`. | **469–470×** |
-| [propy3](https://pypi.org/project/propy3/) | Computes protein sequence descriptors: composition, autocorrelation, CTD, QSO and PseAAC (`bio-rs-gpl`, GPL-2.0). | Rust: summing $`20\times 20`$ residue-pair lookups along the sequence via `br-core`. | **50×** |
-| [baltic](https://pypi.org/project/baltic/) | Parses, manipulates and plots annotated BEAST MCC phylogenetic trees (`bio-rs-gpl3`, GPL-3.0). | Pure Python: linear-time `make_tree` and branch-sorting layout (both were quadratic). | **6.1–9.1×** |
-| [peptides.py](https://pypi.org/project/peptides/) | Physicochemical properties and descriptors for amino-acid sequences (`bio-rs-gpl3`, GPL-3.0). | Rust: all 102 scales of `Peptide.descriptors()` averaged in one NumPy-exact call. | **40×** |
-| [toytree](https://pypi.org/project/toytree/) | Parses, plots and manipulates phylogenetic trees (`bio-rs-gpl3`, GPL-3.0). | Pure Python: keys a dict by `id(node)` instead of `hash(repr(node))`. | **128×** |
-| [TreeSwift](https://pypi.org/project/treeswift/) | Parses, traverses and manipulates large rooted trees quickly (`bio-rs-gpl3`, GPL-3.0). | Rust: pairwise distance computation + dense NumPy `distance_matrix_array`. | **2.3–43×** |
+The main distribution also contains the existing `bio_rs.dnachisel`, `bio_rs.eon`, and `bio_rs.pyvolve` modules. The compatibility table above covers the new Python parity job. The [334-library catalog](docs/LIBRARIES.md) and [roadmap](docs/ROADMAP.md) record the earlier survey and triage decisions.
 
-### Measured and Left Alone (28)
+### Use the result that matches your workflow
 
-<details>
-<summary>Expand all 28 profiled libraries intentionally kept on upstream code (already fast or C/C++/Cython/Numba/SciPy-bound)</summary>
+| API or format | Contract to check |
+| --- | --- |
+| `dendropy.patristic_matrix` | Returned taxa define both axes. Distances sum branch lengths along paths. |
+| `LiftOver.convert_coordinate` and `convert_coordinates` | Coordinates are zero-based. An unknown chromosome returns `None`. A known chromosome with no match returns `[]`. Multi-hit results are ordered by descending chain score. |
+| `LiftOver.lift_array` | Names, positions, strands, scores and hit counts are aligned by input position. Use `n_hits > 0` to select mapped positions. Batch APIs flatten input and reject values outside the exact coordinate range. |
+| VCF sample parsing | Use the upstream header definitions to interpret FORMAT values. Include missing values, ploidy, and mixed field types when testing your files. |
+| OBO graph and mmCIF text | Keep the upstream representation you already consume. For OBO, check multiedges, obsolete terms, and clauses when requested. For mmCIF, compare text or round-trip through the reader as appropriate. |
 
-| Library | What it is for | Why it was left alone |
-|---|---|---|
-| [gfapy](https://pypi.org/project/gfapy/) | Parses, edits and writes GFA1/GFA2 sequence graphs. | Time goes to dynamic `__getattribute__` line objects; a Rust parser would still allocate the same Python objects. |
-| [PhyKIT](https://pypi.org/project/phykit/) | UNIX shell toolkit for phylogenomic alignments and trees. | Already uses NumPy: every command takes under 0.3 s. |
-| [ETE Toolkit](https://pypi.org/project/ete3/) | Explores, annotates and visualises phylogenetic trees. | ETE 4 already runs its tree core in Cython; ETE 3 no longer imports on Python 3.13. |
-| [pyfaidx](https://pypi.org/project/pyfaidx/) | Random access to FASTA subsequences via samtools index. | Already fast: index build ~180 MB/s, random fetches ~10 µs. |
-| [screed](https://pypi.org/project/screed/) | Loads FASTA/FASTQ sequences (khmer project). | Already fast: ~2.5 µs per FASTQ read. |
-| [CAI](https://pypi.org/project/CAI/) | Computes the Codon Adaptation Index (Sharp & Li, 1987). | ~0.3 ms/gene mostly in SciPy's `gmean` wrapper; bit-exactness requires reproducing NumPy SIMD `log`/`exp`; 1.0.3 fails on modern setuptools. |
-| [Scrublet](https://pypi.org/project/scrublet/) | Detects doublets in single-cell RNA-seq data. | Runtime sits in `annoy`'s C++ neighbour search. |
-| [Scanorama](https://pypi.org/project/scanorama/) | Integrates heterogeneous scRNA-seq datasets via panoramic stitching. | `annoy` (C++), scikit-learn and NumPy dominate; swapping `intervaltree` gave only 1.17× on `integrate`. |
-| [BBKNN](https://pypi.org/project/bbknn/) | Batch-balanced k-NN graph for single-cell batch integration. | Runtime sits in `annoy`'s C++ neighbour search. |
-| [Palantir](https://pypi.org/project/palantir/) | Infers pseudotime and cell-fate probabilities along differentiation trajectories. | Already vectorised: 5,000 cells finish in 1.2 s. |
-| [CellTypist](https://pypi.org/project/celltypist/) | Annotates scRNA-seq cell types with logistic-regression models. | Runtime sits in scikit-learn, Numba and Scanpy. |
-| [gffpandas](https://pypi.org/project/gffpandas/) | Reads GFF3 annotations into pandas DataFrames. | Runtime sits in pandas: 200,000 GFF lines take 0.2 s. |
-| [PyDESeq2](https://pypi.org/project/pydeseq2/) | Differential expression analysis for RNA-seq counts (Python DESeq2). | ~6 ms/gene in SciPy L-BFGS-B, LAPACK & special functions; ships its own `n_cpus` parallelism. |
-| [pydna](https://pypi.org/project/pydna/) | Simulates cloning, PCR, restriction digests and Gibson assembly. | Uses C extension `pydivsufsort` and Biopython regexes (5-fragment assembly in 0.06 s). |
-| [DnaCauldron](https://pypi.org/project/dnacauldron/) | Simulates Golden Gate, Gibson and combinatorial DNA assemblies. | Simulates assemblies in 0.06 s on top of Biopython and NetworkX. |
-| [GoldenHinges](https://pypi.org/project/goldenhinges/) | Finds compatible overhangs for multipart Golden Gate assembly. | Delegates solving to the Numberjack C++ solver. |
-| [geneblocks](https://pypi.org/project/geneblocks/) | Finds common and differential blocks across DNA sequences. | `DiffBlocks` and `CommonBlocks` invoke the external NCBI BLAST binary. |
-| [genedom](https://pypi.org/project/genedom/) | Domesticates genetic parts and generates PDF compliance reports. | Thin wrapper running DNA Chisel (inherits our speedup) plus weasyprint/fontTools PDF rendering. |
-| [saboteurs](https://pypi.org/project/saboteurs/) | Detects failing "weakest link" DNA parts from combinatorial assays. | Bound by SciPy L-BFGS-B and scikit-learn; logical analysis takes 4 ms for 600 groups. |
-| [trackpy](https://pypi.org/project/trackpy/) | Locates particles in images and links trajectories (Crocker–Grier). | Already Numba/SciPy: links 60,000 points in 0.27 s. |
-| [Skan](https://pypi.org/project/skan/) | Analyses skeleton images: branches, junctions and lengths. | Already Numba: 38,000 skeleton pixels finish in 0.06 s. |
-| [Elephant](https://pypi.org/project/elephant/) | Analyses neurophysiological spike trains, LFP and synchrony. | Correlations, cell assembly detection and Unitary Events run in milliseconds to sub-second. |
-| [pingouin](https://pypi.org/project/pingouin/) | Pandas statistics: ANOVA, post-hoc tests, regressions, effect sizes. | 2–3 ms per call constructing pandas result tables around SciPy. |
-| [MedPy](https://pypi.org/project/MedPy/) | High-dimensional medical image processing, metrics and graph cuts. | Distance transforms run in SciPy (0.46 s on 860k voxels); graph cut is compiled C++. |
-| [PeptideBuilder](https://pypi.org/project/PeptideBuilder/) | Builds 3D peptide backbones and side chains via Biopython. | 80% of time is Biopython `Vector.__pow__` (`numpy.linalg.det`); reproducing OpenBLAS LU bit-for-bit across CPUs is infeasible. |
-| [pdbeccdutils](https://pypi.org/project/pdbeccdutils/) | Parses and processes wwPDB chemical component dictionaries. | ~1.75 ms per 47-atom component in RDKit sanitisation and gemmi. |
-| [DockQ](https://pypi.org/project/dockq/) | Interface quality metric for macromolecular docking models. | Already Cython + NumPy: 0.07 s for two 4,152-atom chains. |
-| [pdb_numpy](https://pypi.org/project/pdb-numpy/) | Reads, edits and writes PDB/mmCIF coordinates with NumPy. | Already Cython: parses 41,520 atoms in 0.22 s (deprecated upstream for `pdb_cpp`). |
+## December 2026 maintenance update
 
-</details>
-<!-- libraries:end -->
+- **Trees.** Newick retains upstream iterator and file-cursor behavior. DendroPy clears stale distance bookkeeping when recompiling a changed tree and validates native inputs before traversing them.
+- **Formats.** obonet 1.4 returns its upstream `OboSections` structure, with clause parsing delegated to upstream when needed. The mmCIF and VCF adapters preserve upstream behavior for custom conversions and text outside the native fast path.
+- **Statistics and tracking.** LapTrack runs its compatibility self-check without rebinding live upstream functions and preserves pandas-version-specific table behavior. Fisher's native planner bounds recurrence work and hands unresolved cases back to SciPy through the GOATOOLS adapter.
+- **Coordinates and counts.** Batch coordinate APIs handle empty inputs and reject out-of-range integers before conversion. The count-table adapter preserves NumPy's `int64` increment behavior and defers aliased tables to upstream.
 
----
+## Performance and numerical behavior
 
-## Catalog Triage (334 Libraries)
+Selected results from the **2026-12-10** quick run on Linux x86-64 with CPython 3.12.14. The table compares matching upstream operations with the adapters. The full run records 16 cases, including array outputs and their upstream baselines. [Workloads, environment, and reproduction commands](bench/RESULTS.md)
 
-<div align="center">
-<img src="docs/assets/catalog-funnel.svg" width="900" alt="Systematic triage breakdown of all 334 biology Python libraries">
-</div>
+| Workload | Upstream | bio-rs | Ratio |
+| --- | ---: | ---: | ---: |
+| newick loads, 2,000 leaves | 35.07 ms | 3.38 ms | 10.4× |
+| vcfpy Reader, 500 records × 100 samples | 223.5 ms | 59.56 ms | 3.8× |
+| LapTrack `predict_dataframe`, 4,573 detections | 1.166 s | 0.1197 s | 9.7× |
+| atomium, five queries over 2,000 atoms | 82.27 ms | 16.26 ms | 5.1× |
+| python-ihm mmCIF write, 4,000 atoms | 61.12 ms | 40.08 ms | 1.5× |
 
-Of the **334** catalogued libraries in [`docs/LIBRARIES.md`](docs/LIBRARIES.md), **16** already ship Rust (`sourmash`, `GSEApy`, `SnapATAC2`, `deepTools`, `seqfold`, `polars-bio`, …), **66** have compiled cores (plus **5** profiled compiled libraries), **92** are frameworks bound by external tools or NumPy/Numba, **40** are deep learning / GPU packages, and **71** are web clients, workflow engines, viewers, or thin I/O wrappers. Full batch-by-batch verdicts live in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Compare workloads, outputs, and thread configuration when estimating speed-up in your own program. A dense-array result and an upstream dictionary can answer the same distance queries while having different materialization costs. The November 2026 measurements are labeled as historical in the [benchmark archive](bench/RESULTS.md).
 
----
+Some tests compare floating-point bit patterns and seeded random state. Others compare structures, text, results and exceptions against upstream. These are checks on stated inputs and versions. For example, the tree kernel tests pair ordering and path sums, and the Fisher tests compare the two-sided decisions and p-values with SciPy. Full derivations and their scope are in [Math and Physics](docs/MATH_AND_PHYSICS.md).
 
-## Per-Library Engineering Notes
-
-<details>
-<summary>Phylogenetics, Ontologies &amp; Tree Libraries (DendroPy, newick, obonet, TreeSwift, toytree, baltic)</summary>
-
-- **DendroPy**: Rebuilding `PhylogeneticDistanceMatrix`'s Python dicts is capped at 1.3× by `Taxon.__hash__`. The major wins are the dense NumPy `patristic_matrix()` (**629×**) and community null models (SES-MPD/MNTD, **217×**), which reuse upstream `rng.shuffle` and sum identically to CPython's `sum()` (Neumaier on ≥ 3.12) with identical post-run RNG state.
-- **newick (`python-newick`)**: Character tokenizer, subtree splitting and `Node.__init__` field extraction run in Rust; 300,000 random valid and malformed Newick strings produce identical trees or identical upstream exceptions (**8.2×**).
-- **obonet**: Hand-written OBO tag scanner follows Python `re`'s exact backtracking search order using Python's `str.isspace()` definition; fuzz-tested against `re` across 460,000 random lines with zero discrepancies (**5.4×**).
-- **TreeSwift** (`bio-rs-gpl3`): Exact dict-of-dicts output (`4M` entries at 2,000 leaves) limits drop-in speed-up to 2.3×; `distance_matrix_array` returns the dense NumPy matrix at **42.9×**.
-- **toytree** (`bio-rs-gpl3`): Pure-Python fix keying `ToyTree._update` by `id(node)` instead of `hash(repr(node))` eliminates bucket collisions on unnumbered internal nodes (**128.3×**).
-- **baltic** (`bio-rs-gpl3`): Eliminates suffix slice copies `data[i:]` in `make_tree` and quadratic tip/level scans in `sort_branches`, matching all BEAST annotations and coordinates across 300 random annotated trees (**6.1×–9.1×**).
-
-</details>
-
-<details>
-<summary>Epidemics &amp; Sequence Evolution (EoN, Pyvolve)</summary>
-
-- **EoN**: Unweighted `Gillespie_SIR` and `Gillespie_SIS` maintain `ListDict` order and draw directly from NumPy `Generator`'s `bitgen_t` (PCG64, MT19937, Philox, SFC64 verified on first use) using NumPy's Ziggurat exponential and Lemire bounded-integer algorithms (**469×–470×**). Weighted runs and `return_full_data=True` fall back to EoN.
-- **Pyvolve**: For default `algorithm=0`, site-level `deepcopy` and cumulative-sum draws run in Rust directly on the `Evolver`'s NumPy `Generator`, keeping alignments, ancestral sequences, substitution counts, and RNG state bit-identical across all 4 bit generators (**8.4×–14.2×**).
-
-</details>
-
-<details>
-<summary>Peptide Biophysics (modlAMP, propy3, peptides.py)</summary>
-
-- **modlAMP**: Replicates CPython's exact mixed `int`/`float` `sum()` semantics (exact `i64` until the first float product, then Neumaier on ≥ 3.12 for floats only) across all 27 built-in scales (**21.6×–43.3×**). `calculate_arc` walks the 18-position helical wheel (**48.9×**), and `isoelectric_point` counts ionizable residues once before bisecting via the exact sign threshold `|charge| >= half` of `round(charge, 3)` (**111.8×**).
-- **propy3** (`bio-rs-gpl`): Evaluates propy's own pair correlation function once on the $`20\times 20`$ amino-acid pair matrix and sums lookups in `br_core::lag_means` (**50.4×**).
-- **peptides.py** (`bio-rs-gpl3`): Evaluates all 102 scales across 17 descriptor families in one Rust call using NumPy's exact pairwise summation order (**40.5×**); automatically delegates back if `peptides.tables` are mutated after import.
-
-</details>
-
-<details>
-<summary>Single-Cell Clustering, Gene Ontology Enrichment &amp; Cell Tracking (PhenoGraph, GOATOOLS, LapTrack)</summary>
-
-- **PhenoGraph**: Pre-sorts neighbour rows and counts shared $`k`$-NNs via two-pointer merge in Rayon with `fork()` safety (`par.rs`), preserving exact `lil_matrix`, graph weights, and Leiden modularity (**41.7×** single-core, **8.9×** vs multiprocessing).
-- **GOATOOLS**: `br-fisher` solves SciPy's two-sided Fisher branching and binary-search probes via certified exact log-ratio ladders (`|s_j| > 1e-7 + 2 e_j`) and delegates final `pmf`/`cdf`/`sf` array evaluation to SciPy `hypergeom` (**3.1×–4.1×** `run_study`; verified on SciPy 1.11–1.18, tested on 1.14/1.16/1.18). `get_terms` looks up each GO ID once in Rust (**2.0×**).
-- **LapTrack**: Replaces per-row `DataFrame.apply` / `iterrows` and `coo_matrix_builder.append` copies with array operations and single-pass `float32` COO sparse assembly, plus vectorized `tree_to_dataframe` ID assignment (**6.8×–19.9×**; verified against 6 deliberately injected test mutations).
-
-</details>
-
-<details>
-<summary>Genomics, Variants, Synthetic Biology &amp; Structural Biology (pyliftover, vcfpy, PyVCF3, SigProfilerMG, DNA Chisel, atomium, python-ihm)</summary>
-
-- **pyliftover**: Rebuilds centre-split interval trees with identical insertion order and stable sorts so tie ordering matches bit-for-bit; adds batch and NumPy array APIs (**2.2×–18.9×**).
-- **vcfpy &amp; PyVCF3**: Parse `FORMAT` genotypes and sample columns in Rust (~80% of multi-sample VCF parse time), handing escapes, `nan`, or malformed values back to upstream for identical warnings/exceptions (**2.1×–3.4×**; checked on 4,300 random VCFs).
-- **SigProfilerMatrixGenerator**: Replaces pandas `.at[mut, sample] += 1` scalar lookups inside classification with a dict-backed count table raising identical `KeyError`s (**5.7×**; verified with `seqInfo`, `chrom_based`, `tsb_stat`).
-- **DNA Chisel**: Moves `CodonOptimize(method="match_codon_usage")`, `AvoidHairpins`, and `UniquifyAllKmers.localized` loops to Rust with identical float evaluation order and `np.random.shuffle` RNG calls (**2.2×–6.2×**; AST-fingerprinted for 3.2.12–3.2.16).
-- **atomium**: Fixes $`\Theta(N^2)`$ `np.tile` allocation in `atoms_in_sphere` (`1.0.11`) by calling `cdist` with a single `(1, 3)` query point (**10.0×–18.7×**; saves 12.84 GiB at 41,520 atoms).
-- **python-ihm**: Formats entire mmCIF loop rows in Rust (plain tokens, `repr` escapes, `%.3f` / `%.3g` ties, 80-column wrap, `;` multiline fields), matching upstream byte-for-byte across 2.0–2.13 variants and passing the same 835 upstream unit tests (**2.3×** full write, 3.4× per row).
-
-</details>
-
----
-
-## Testing, Verification & License
+## Build and verify
 
 ```bash
-# 1. Rust workspace unit tests (15 br-* crates + Python bridge)
-cargo test --workspace
-
-# 2. Mathematical & physical verification (19 numerical checks)
-python scripts/verify_math.py
-
-# 3. MathJax syntax & display-width check across all Markdown docs
-node scripts/check_math.mjs README.md README.zh-CN.md docs/MATH_AND_PHYSICS.md docs/MATH_AND_PHYSICS.zh-CN.md
-
-# 4. Upstream bit-exact Python parity test suite
-pip install pytest pyliftover DendroPy obonet newick vcfpy PyVCF3 Pyvolve modlamp PhenoGraph goatools SigProfilerMatrixGenerator dnachisel laptrack atomium ihm EoN propy3 baltic peptides toytree treeswift
-python -m pytest tests
+cargo test --locked --workspace
+python -m pip install -r tests/requirements-parity.txt
+python -m pip install ./gpl ./gpl3
+python -m pytest -ra tests \
+  --ignore=tests/test_dnachisel.py \
+  --ignore=tests/test_eon.py \
+  --ignore=tests/test_pyvolve.py
 ```
 
-- **Main Wheel License**: `MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND BSD-2-Clause-Patent AND PSF-2.0` — each `crates/br-*` retains its upstream licence and copyright notice ([`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), [`licenses/`](licenses/)).
-- **Copyleft Packages**: [`bio-rs-gpl`](gpl/) is `GPL-2.0-only` and [`bio-rs-gpl3`](gpl3/) is `GPL-3.0-only`.
-- **Contributors & Sister Projects**: [`CONTRIBUTORS.md`](CONTRIBUTORS.md) · [chem-rs](https://github.com/FelixJiashengFu/chem-rs) · [thermokin-rs](https://github.com/FelixJiashengFu/thermokin-rs) · [sno-rs](https://github.com/FelixJiashengFu/sno-rs).
+Run the Python commands after installing the main wheel or running `maturin develop`. Rebuild the extension after editing Rust. CI installs the wheel for Python parity and the README and guide examples, smoke-tests the same wheel on CPython 3.10 with NumPy 1.24, runs Rust tests on 1.85 and stable, and checks math and SVG generation.
+
+To compare OBO parsing on a published ontology, download [Units of Measurement Ontology v2026-10-12](https://github.com/bio-ontology-research-group/unit-ontology/releases/tag/v2026-10-12) as `uo.obo` and run `BIO_RS_OBO=uo.obo python -m pytest -q tests/test_obonet.py`. The release's `uo.obo` SHA-256 is `ade7be5a515551d3d653bda8ad256563df322e83c96b41da4f848e8a470c2846`.
+
+```bash
+python scripts/verify_math.py
+python scripts/gen_charts.py --check
+npm ci --prefix scripts
+node scripts/check_math.mjs README.md README.zh-CN.md docs/USAGE.md bench/RESULTS.md \
+  docs/MATH_AND_PHYSICS.md docs/MATH_AND_PHYSICS.zh-CN.md
+```
+
+Use [the usage guide's parity and fallback checklist](docs/USAGE.md#验证结果与定位回退--check-parity-and-fallback) when reporting a regression. Include the upstream version, Python and NumPy versions, a minimal fixture, and whether the failure requires `install()`.
+
+## License and acknowledgments
+
+Original project code is dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE). The main distribution also contains ports under their upstream permissive terms. See [third-party notices](THIRD_PARTY_NOTICES.md) and [upstream license texts](licenses/). [bio-rs-gpl](gpl/README.md) is GPL-2.0-only and [bio-rs-gpl3](gpl3/README.md) is GPL-3.0-only. See [contributors](CONTRIBUTORS.md) and the upstream projects acknowledged in the notices.

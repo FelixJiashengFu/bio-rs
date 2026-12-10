@@ -4,6 +4,8 @@ description = "obonet's OBO tag-line regular expression and stanza splitting, re
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 license = "BSD-2-Clause-Patent"
 publish = false
 

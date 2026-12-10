@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 1040" role="img" aria-label="21 个已加速库代表性基准全景">
-  <title>21 个已加速库代表性基准全景</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 1040" role="img" aria-label="2026 年 11 月基准归档">
+  <title>2026 年 11 月基准归档</title>
   <defs>
     <linearGradient id="b-rust" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#c2410c"/>
@@ -12,8 +12,8 @@
   </defs>
   <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Segoe UI', sans-serif">
     <rect width="1160" height="1040" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
-    <text x="36" y="42" fill="#0f172a" font-size="19" font-weight="800">21 个已加速库代表性基准全景</text>
-    <text x="36" y="65" fill="#475569" font-size="12.5">各库峰值实测加速倍数（3 轮交替测试最优值，对数坐标）· 完整 42 项测量见 bench/RESULTS.md</text>
+    <text x="36" y="42" fill="#0f172a" font-size="19" font-weight="800">2026 年 11 月基准归档</text>
+    <text x="36" y="65" fill="#475569" font-size="12.5">各库历史实测代表值（对数坐标）· 样本规模、软件版本及 42 项归档结果见 bench/RESULTS.md</text>
 
     <!-- Legend -->
     <rect x="664" y="28" width="12" height="12" rx="3" fill="#ea580c"/>

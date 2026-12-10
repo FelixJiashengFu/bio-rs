@@ -4,6 +4,8 @@ description = "Branch plan of SciPy's two-sided 2x2 Fisher exact test, decided w
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 license = "BSD-3-Clause"
 publish = false
 

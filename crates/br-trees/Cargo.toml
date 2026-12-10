@@ -4,5 +4,7 @@ description = "Generic rooted-tree kernels for bio-rs: leaf pairs grouped by the
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 license = "MIT OR Apache-2.0"
 publish = false

@@ -4,5 +4,7 @@ description = "vcfpy's FORMAT/sample-column value parsing: which values Rust con
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 license = "MIT"
 publish = false

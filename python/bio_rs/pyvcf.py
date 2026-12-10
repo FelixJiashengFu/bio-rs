@@ -9,9 +9,9 @@ loop in Rust and builds the same ``_Call`` objects with the same ``CallData`` tu
 
 Numbers Rust is not sure about (``"1_000"``, ``" 7"``, ``"nan"``, very long digit
 strings, ...) are converted by Python's own ``int`` and ``float``. A record goes to the
-original method when PyVCF3's Cython ``cparse`` is in use, when FORMAT has ``FT``, when a
-value cannot be converted or a sample has more fields than FORMAT (so PyVCF3 raises its
-own error), and when PyVCF3's ``_Call``, ``_map`` or type codes have been changed.
+original method when PyVCF3's Cython ``cparse`` is in use, when FORMAT has ``FT``, for custom
+CallData types or strings with lone surrogates, and when a sample cannot be converted.
+Changed PyVCF3 ``_Call`` or ``_map`` implementations also use the original method.
 
 ``install()`` / ``uninstall()`` patch ``vcf.parser.Reader._parse_samples``.
 """
@@ -59,20 +59,20 @@ def _code(t):
 
 def _parse_samples(self, samples, samp_fmt, site):
     """Drop-in for ``vcf.parser.Reader._parse_samples`` (identical result)."""
+    names = self.samples
+    if not _pristine(self) or type(names) is not list or type(samples) is not list:
+        return _UP["_parse_samples"](self, samples, samp_fmt, site)
     if samp_fmt not in self._format_cache:
         self._format_cache[samp_fmt] = self._parse_sample_format(samp_fmt)
     fmt = self._format_cache[samp_fmt]
-    names = self.samples
-    if (not _pristine(self) or type(names) is not list or type(samples) is not list
-            or not isinstance(fmt, type) or "FT" in fmt._fields):
+    if not _plain_namedtuple(fmt) or "FT" in fmt._fields:
         return _UP["_parse_samples"](self, samples, samp_fmt, site)
     fields = fmt._fields
     if any(type(f) is not str for f in fields) or len(fmt._types) != len(fields) or len(fmt._nums) != len(fields):
         return _UP["_parse_samples"](self, samples, samp_fmt, site)
     codes = [_code(t) for t in fmt._types]
     one = [bool(n == 1) for n in fmt._nums]
-    calls = _rs.parse_samples(names, samples, fmt, list(fields), codes, one, site, _M._Call,
-                              _TUPLE_NEW if _plain_namedtuple(fmt) else None)
+    calls = _rs.parse_samples(names, samples, fmt, list(fields), codes, one, site, _M._Call, _TUPLE_NEW)
     if calls is None:
         return _UP["_parse_samples"](self, samples, samp_fmt, site)
     return calls

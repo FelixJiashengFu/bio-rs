@@ -109,6 +109,28 @@ def test_install_uninstall():
     assert pdm == ref
 
 
+def test_recompile_after_reroot_clears_stale_desc_paths():
+    t = dendropy.Tree.get(data="((a:1,b:2):3,c:4);", schema="newick")
+    pdm = PDM()
+    bd.compile_from_tree(pdm, t)
+    old_root = t.seed_node
+    t.reroot_at_node(old_root.child_nodes()[0], suppress_unifurcations=False)
+    assert hasattr(old_root, "desc_paths")
+    bd.compile_from_tree(pdm, t)
+    assert old_root in t.nodes() and not hasattr(old_root, "desc_paths")
+    assert hasattr(t.seed_node, "desc_paths")
+    assert pdm == t.phylogenetic_distance_matrix()
+
+
+def test_native_tree_inputs_validate_before_indexing():
+    with pytest.raises(ValueError, match="same length"):
+        bd._rs.patristic_matrix([[], [0]], [None])
+    with pytest.raises(ValueError, match="does not come before"):
+        bd._rs.patristic_matrix([[], [2]], [None, None])
+    with pytest.raises(ValueError, match="one entry per tree node"):
+        bd._rs.compile_pdm([object()], [[], [0]], [None, None], [])
+
+
 @pytest.mark.parametrize("kw", [dict(), dict(missing=0.3), dict(weird=True)])
 def test_patristic_matrix(kw):
     t = tree(7, n=120, **kw)
@@ -163,3 +185,19 @@ def test_ses_default_assemblage_and_errors():
     finally:
         bd.uninstall()
     assert a == b
+
+
+def test_ses_zero_normalization_preserves_rng_state_on_error():
+    t = dendropy.Tree.get(data="(a:0,b:0,c:0);", schema="newick")
+    pdm = t.phylogenetic_distance_matrix()
+    r1, r2 = random.Random(1), random.Random(1)
+    method = pdm.standardized_effect_size_mean_pairwise_distance
+    with pytest.raises(ZeroDivisionError):
+        method(None, is_normalize_by_tree_size=True, rng=r1)
+    bd.install()
+    try:
+        with pytest.raises(ZeroDivisionError):
+            method(None, is_normalize_by_tree_size=True, rng=r2)
+    finally:
+        bd.uninstall()
+    assert r1.getstate() == r2.getstate()

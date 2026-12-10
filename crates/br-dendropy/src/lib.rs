@@ -90,6 +90,19 @@ mod tests {
         assert_eq!(pairs, vec![(0, 1, 3.0), (0, 3, 8.0), (1, 3, 9.0)]);
         assert_eq!(tree_length(&edge), 10.0);
     }
+
+    #[test]
+    fn integer_regimes_accumulate_beyond_i64() {
+        let distances = Dist::Int(&[0, i64::MAX, i64::MAX, 0]);
+        let mpd = Regime::Mpd(vec![(0, 1), (1, 0)]);
+        let mntd = Regime::Mntd(vec![(0, vec![1]), (1, vec![0])]);
+        for regime in [mpd, mntd] {
+            assert_eq!(
+                statistic(&distances, 2, &[0, 1], &regime, 1.0, false),
+                i64::MAX as f64
+            );
+        }
+    }
 }
 
 pub use br_core::py_sum;
@@ -117,7 +130,8 @@ pub fn statistic(d: &Dist, n: usize, s: &[u32], r: &Regime, norm: f64, compensat
             py_sum(p.iter().map(|&(a, b)| m[at(a, b)]), compensated) / norm / (p.len() as f64)
         }
         (Dist::Int(m), Regime::Mpd(p)) => {
-            (p.iter().map(|&(a, b)| m[at(a, b)]).sum::<i64>() as f64) / norm / (p.len() as f64)
+            let total: i128 = p.iter().map(|&(a, b)| i128::from(m[at(a, b)])).sum();
+            (total as f64) / norm / (p.len() as f64)
         }
         (Dist::Float(m), Regime::Mntd(q)) => {
             let mins = q.iter().map(|(a, others)| {
@@ -133,8 +147,8 @@ pub fn statistic(d: &Dist, n: usize, s: &[u32], r: &Regime, norm: f64, compensat
             py_sum(mins.collect::<Vec<_>>(), compensated) / norm / (q.len() as f64)
         }
         (Dist::Int(m), Regime::Mntd(q)) => {
-            let tot: i64 = q.iter().map(|(a, others)| {
-                others.iter().map(|&b| m[at(*a, b)]).min().unwrap()
+            let tot: i128 = q.iter().map(|(a, others)| {
+                i128::from(others.iter().map(|&b| m[at(*a, b)]).min().unwrap())
             }).sum();
             (tot as f64) / norm / (q.len() as f64)
         }

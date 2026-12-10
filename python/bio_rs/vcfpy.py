@@ -17,6 +17,7 @@ and when vcfpy's parser or ``Call`` class has been changed.
 ``install()`` / ``uninstall()`` patch ``vcfpy.parser.RecordParser._handle_calls``.
 """
 import vcfpy as _vcfpy  # noqa: F401  (vcfpy.parser needs the package imported)
+from vcfpy import header as _H
 from vcfpy import parser as _P
 from vcfpy import record as _R
 
@@ -27,13 +28,18 @@ __all__ = ["install", "uninstall"]
 _UP = {"_handle_calls": _P.RecordParser._handle_calls}
 _TYPES = {"Integer": 0, "Float": 1, "Flag": 2, "Character": 3, "String": 4}
 _ORIG = (_P.parse_field_value, _P.convert_field_value, _R.Call, _R.Call.__init__, _R.Call._genotype_updated,
-         _P.RecordParser._parse_calls_data.__func__, _R.ALLELE_DELIM)
+         _P.RecordParser._parse_calls_data.__func__, _R.ALLELE_DELIM, _P.RecordParser._check_filters,
+         _P.NoopFormatChecker.run, _H.SamplesInfos.is_parsed)
 _ALLELE_PATTERN = _R.ALLELE_DELIM.pattern
 
 
 def _pristine(parser):
     return ((_P.parse_field_value, _P.convert_field_value, _R.Call, _R.Call.__init__, _R.Call._genotype_updated,
-             type(parser)._parse_calls_data.__func__, _R.ALLELE_DELIM) == _ORIG
+             getattr(parser._parse_calls_data, "__func__", None), _R.ALLELE_DELIM,
+             getattr(parser._check_filters, "__func__", None),
+             getattr(parser._format_checker.run, "__func__", None),
+             getattr(parser.samples.is_parsed, "__func__", None)) == _ORIG
+            and _R.Call.__new__ is object.__new__
             and _R.ALLELE_DELIM.pattern == _ALLELE_PATTERN
             and _P._CONVERTERS.get("Integer") is int and _P._CONVERTERS.get("Float") is float
             and _P._CONVERTERS.get("String") is str and _P._CONVERTERS.get("Character") is str)
@@ -41,11 +47,13 @@ def _pristine(parser):
 
 def _handle_calls(self, alts, format_, format_str, arr):
     """Drop-in for ``vcfpy.parser.RecordParser._handle_calls`` (identical result)."""
+    if (type(self._format_checker) is not _P.NoopFormatChecker or type(self.samples) is not _H.SamplesInfos
+            or self.samples.parsed_samples or type(format_) is not list or "FT" in format_ or not _pristine(self)):
+        return _UP["_handle_calls"](self, alts, format_, format_str, arr)
     if format_str not in self._format_cache:
         self._format_cache[format_str] = list(map(self.header.get_format_field_info, format_))
     infos = self._format_cache[format_str]
-    if (type(self._format_checker) is not _P.NoopFormatChecker or self.samples.parsed_samples
-            or "FT" in format_ or len(infos) != len(format_) or not _pristine(self)):
+    if len(infos) != len(format_):
         return _UP["_handle_calls"](self, alts, format_, format_str, arr)
     specs, tnames = [], []
     for info in infos:

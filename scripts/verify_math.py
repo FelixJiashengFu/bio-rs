@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Independent numerical & structural verification for bio-rs mathematical and physical derivations.
 
-Run:
+Run on CPython 3.12 or later with NumPy and SciPy installed:
     python scripts/verify_math.py
 
-Verifies every derivation in README.md, README.zh-CN.md, docs/MATH_AND_PHYSICS.md, and
-docs/MATH_AND_PHYSICS.zh-CN.md directly against the Rust and Python implementations in this repo.
+Exercises the derivations using independent numerical examples and checks repository
+structure. The installed extension and upstream adapter behavior are covered by the
+Rust and Python test suites.
 """
 from __future__ import annotations
 
 import math
 import re
 import struct
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -720,18 +722,42 @@ def verify_summation_numerics() -> None:
 # 19. Catalog counts, crate presence & benchmark consistency
 # ---------------------------------------------------------------------------
 def verify_catalog_and_crates() -> None:
+    import tomllib
+
     libs_txt = (ROOT / "docs/LIBRARIES.md").read_text(encoding="utf-8")
     marks = re.findall(r"\|\s*(✅|⏭|R|B|C|D|E)\s*\|$", libs_txt, re.M)
     cnt = Counter(marks)
     expected = {"✅": 21, "⏭": 28, "R": 16, "B": 66, "C": 92, "D": 40, "E": 71}
     assert dict(cnt) == expected and sum(cnt.values()) == 334, f"got {dict(cnt)}"
 
-    crates = sorted(p.name for p in (ROOT / "crates").iterdir() if p.is_dir())
-    assert len(crates) == 15
-    check("19. Catalog counts (334 total) & 15 Rust workspace crates", True, f"sum={sum(cnt.values())}, crates={len(crates)}")
+    with (ROOT / "Cargo.toml").open("rb") as manifest:
+        member_patterns = tomllib.load(manifest)["workspace"]["members"]
+    crates = {
+        (p / "Cargo.toml").relative_to(ROOT).as_posix()
+        for pattern in member_patterns for p in ROOT.glob(pattern)
+        if (p / "Cargo.toml").is_file()
+    }
+    assert len(crates) == 16 and "python/Cargo.toml" in crates, f"got {sorted(crates)}"
+
+    results = (ROOT / "bench/RESULTS.md").read_text(encoding="utf-8")
+    _, heading, archive = results.partition("\n## November 2026 archive")
+    assert heading, "missing November 2026 benchmark archive"
+    logged = re.findall(r"^(.+): upstream [\d.e-]+ s, bio-rs [\d.e-]+ s, [\d.]+x$", archive, re.M)
+    tabulated = re.findall(r"^\| (.+?) \| [\d.e-]+ s \| [\d.e-]+ s \| [\d.]+× \|$", archive, re.M)
+    assert len(logged) == len(set(logged)) == 42 and logged == tabulated, "archive table and log differ"
+    check(
+        "19. Catalog counts, Cargo workspace and benchmark archive",
+        True,
+        f"{sum(cnt.values())} catalog entries, {len(crates)} Rust crates including the PyO3 extension, {len(logged)} archived benchmark rows",
+    )
 
 
 def main() -> None:
+    if not __debug__:
+        raise SystemExit("Run verify_math.py without -O or PYTHONOPTIMIZE so assertions stay active.")
+    if sys.implementation.name != "cpython" or sys.version_info < (3, 12):
+        raise SystemExit("verify_math.py requires CPython 3.12 or later for the summation checks.")
+
     checks = [
         verify_gillespie_ssa,
         verify_sir_threshold,

@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
-"""Generate deterministic, data-driven EN and ZH SVG graphics for bio-rs.
+"""Generate the English and Chinese SVG assets from fixed data and numerical models.
 
-Every numeric coordinate, benchmark speedup, catalog triage count, titration curve,
-helical-wheel projection, and hypergeometric log-PMF curve is computed directly from
-the numbers verified in bench/RESULTS.md, docs/LIBRARIES.md, and crates/br-*.
+Use --check to verify the committed assets without rewriting them.
 """
 from __future__ import annotations
 
+import argparse
 import html
 import math
 from pathlib import Path
+
 import numpy as np
 from scipy.stats import hypergeom
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "docs" / "assets"
-ASSETS.mkdir(parents=True, exist_ok=True)
 
 FONT_SANS = "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Segoe UI', sans-serif"
 FONT_MONO = "'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace"
@@ -314,11 +313,11 @@ BENCH_GROUPS = [
 
 def build_benchmarks_svg(lang: str) -> str:
     zh = lang == "zh"
-    title = "21 个已加速库代表性基准全景" if zh else "Benchmark Speed-up Across All 21 Accelerated Libraries"
+    title = "2026 年 11 月基准归档" if zh else "November 2026 Benchmark Archive"
     subtitle = (
-        "各库峰值实测加速倍数（3 轮交替测试最优值，对数坐标）· 完整 42 项测量见 bench/RESULTS.md"
+        "各库历史实测代表值（对数坐标）· 样本规模、软件版本及 42 项归档结果见 bench/RESULTS.md"
         if zh
-        else "Peak verified speed-up per library (best of 3 interleaved rounds, log₁₀ scale) · Full 42-row log: bench/RESULTS.md"
+        else "Selected archived speed-ups (log₁₀ scale) · Workloads, versions and all 42 rows: bench/RESULTS.md"
     )
     leg_rust = "Rust / PyO3 内核" if zh else "Rust / PyO3 Kernel"
     leg_py = "纯 Python 降阶" if zh else "Pure Python O(n²→n) Fix"
@@ -807,6 +806,9 @@ def build_biophysics_svg(lang: str) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="fail if a committed SVG differs from the generated output")
+    args = parser.parse_args()
     generators = {
         "hero-preview.svg": build_hero_svg("en"),
         "hero-preview.zh.svg": build_hero_svg("zh"),
@@ -817,10 +819,22 @@ def main() -> None:
         "biophysics-derivation-plots.svg": build_biophysics_svg("en"),
         "biophysics-derivation-plots.zh.svg": build_biophysics_svg("zh"),
     }
+    if not args.check:
+        ASSETS.mkdir(parents=True, exist_ok=True)
+    stale = []
     for name, content in generators.items():
         out = ASSETS / name
-        out.write_text(content, encoding="utf-8")
-        print(f"wrote {out.relative_to(ROOT)} ({len(content):,} bytes)")
+        data = content.encode("utf-8")
+        if args.check:
+            if not out.is_file() or out.read_bytes() != data:
+                stale.append(str(out.relative_to(ROOT)))
+        else:
+            out.write_bytes(data)
+            print(f"wrote {out.relative_to(ROOT)} ({len(data):,} bytes)")
+    if stale:
+        raise SystemExit("Stale SVG assets: " + ", ".join(stale))
+    if args.check:
+        print(f"Verified {len(generators)} generated SVG assets")
 
 
 if __name__ == "__main__":

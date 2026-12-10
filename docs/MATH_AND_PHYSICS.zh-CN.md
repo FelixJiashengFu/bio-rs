@@ -2,9 +2,9 @@
 
 [English](MATH_AND_PHYSICS.md) · **简体中文** · [← 返回首页 README](../README.zh-CN.md)
 
-`bio-rs` 的每一个内核都在替换高耗时纯 Python 循环的同时，要求输出相对于上游库保持**逐位相同的浮点值、完全一致的顺序、一致的报错类型以及完全同构的伪随机数生成器（PRNG）内部状态**。在随机模拟、分子进化、生物物理、系统发育树几何、统计假设检验与浮点算术中实现逐位等价，并非单纯的工程优化，而是直接建立在精确数学恒等式、物理守恒律与严格数值误差上界之上。
+本文推导特定内核使用的数学恒等式与数值上界。[上游对照测试](../tests/) 覆盖指定输入和版本，按各适配器的约定比较浮点位模式、固定种子的随机状态、顺序、异常或输出格式。
 
-下文中涉及的全部数值结论均可由 [`scripts/verify_math.py`](../scripts/verify_math.py)（19 项自动化校验）独立复算，所有数学公式均经 [`scripts/check_math.mjs`](../scripts/check_math.mjs) 通过 MathJax 语法与渲染宽度校验。
+[`scripts/verify_math.py`](../scripts/verify_math.py) 执行 19 项数值与结构检查。[`scripts/check_math.mjs`](../scripts/check_math.mjs) 通过 MathJax 检查公式语法与渲染宽度。
 
 ---
 

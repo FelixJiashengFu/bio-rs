@@ -29,6 +29,7 @@ pandas, not arithmetic.
 """
 import itertools as _itertools
 import sys as _sys
+from contextvars import ContextVar as _ContextVar
 
 import networkx as _nx
 import numpy as _np
@@ -63,9 +64,6 @@ _TRACKING_PARTS = (
     ("builder_append", _cmb.coo_matrix_builder.append),
     ("builder_setitem", _cmb.coo_matrix_builder.__setitem__),
 )
-_SOURCES = {"tracking": None, "conversion": None}
-
-
 def _tracking_fingerprint():
     return _fp.combined([fn for _, fn in _TRACKING_PARTS])
 
@@ -81,7 +79,7 @@ KNOWN_SOURCES = {
 }
 
 _STATE = {}
-_SELFTESTING = set()  # features whose self-test is running: they use the replacements unconditionally
+_SELFTESTING = _ContextVar("bio_rs_laptrack_selftesting", default=None)
 
 
 def _source_ok(feature):
@@ -99,17 +97,19 @@ def enabled(feature=None):
     """
     if feature is None:
         return enabled("tracking") and enabled("conversion")
-    if feature in _SELFTESTING:
+    if feature == _SELFTESTING.get():
         return True
     if feature not in _STATE:
         _STATE[feature] = False  # until the self-test has passed, upstream code is used
         ok = _source_ok(feature)
         if ok:
-            _SELFTESTING.add(feature)
+            token = _SELFTESTING.set(feature)
             try:
                 ok = _SELFTEST[feature]()
+            except Exception:
+                ok = False
             finally:
-                _SELFTESTING.discard(feature)
+                _SELFTESTING.reset(token)
         _STATE[feature] = ok
     return _STATE[feature]
 
@@ -146,6 +146,8 @@ def _object_column(values, index):
 
 def segment_df(coords, track_tree):
     """``_get_segment_df`` with the two ``DataFrame.apply`` calls replaced by list lookups."""
+    if not (_live("tracking") and enabled("tracking")):
+        return _UP["segment_df"](coords, track_tree)
     segments = list(_nx.connected_components(track_tree))
     if not segments:
         return _UP["segment_df"](coords, track_tree)
@@ -170,14 +172,18 @@ def segment_df(coords, track_tree):
 
 def _plain_table(segments_df, *columns):
     return (type(segments_df) is _pd.DataFrame and segments_df.index.equals(_pd.RangeIndex(len(segments_df)))
-            and len(segments_df) > 0 and all(c in segments_df.columns for c in columns))
+            and len(segments_df) > 0 and segments_df.columns.is_unique
+            and all(c in segments_df.columns for c in columns))
 
 
 def _node_set(nodes):
-    try:
-        return {tuple(n) for n in nodes}
-    except TypeError:
+    # LapTrack's public prediction path supplies lists of integer tuples. Arbitrary
+    # iterables may be consumed by set construction or compare differently with a tuple.
+    if type(nodes) not in (list, tuple) or any(
+        type(n) is not tuple or len(n) != 2 or any(type(v) is not int for v in n) for n in nodes
+    ):
         return None
+    return set(nodes)
 
 
 def _builder(shape, rows, cols, data):
@@ -317,7 +323,7 @@ def link_gap_split_merge_from_matrix(self, segments_df, track_tree, gap_closing_
         self.alternative_cost_percentile,
         self.alternative_cost_percentile_interpolation,
     )
-    if not cost_matrix is None:
+    if cost_matrix is not None:
         xs, ys = _tr.lap_optimization(cost_matrix)
         M = gap_closing_dist_matrix.shape[0]
         N1 = splitting_dist_matrix.shape[1]
@@ -326,13 +332,21 @@ def link_gap_split_merge_from_matrix(self, segments_df, track_tree, gap_closing_
         first_index = segments_df["first_index"].tolist()
         last_frame = segments_df["last_frame"].tolist()
         last_index = segments_df["last_index"].tolist()
+        # Pandas 2 boxes the selected cells as NumPy scalars when iterating an object
+        # Series. Pandas 3 keeps the numeric dtype and iterates with Python scalars.
+        target = segments_df.loc[0, ["first_frame", "first_index"]]
+        if isinstance(next(iter(target)), _np.generic):
+            target_frames = segments_df["first_frame"].to_numpy()
+            target_indices = segments_df["first_index"].to_numpy()
+        else:
+            target_frames, target_indices = first_frame, first_index
         add_edge = track_tree.add_edge
         for ind in range(len(first_frame)):
             col_ind = xs[ind]
             first_frame_index = (first_frame[ind], first_index[ind])
             last_frame_index = (last_frame[ind], last_index[ind])
             if col_ind < M:
-                add_edge(last_frame_index, (first_frame[col_ind], first_index[col_ind]))
+                add_edge(last_frame_index, (target_frames[col_ind], target_indices[col_ind]))
             elif col_ind < M + N2:
                 add_edge(last_frame_index, tuple(merging_all_candidates[col_ind - M]))
             row_ind = ys[ind]
@@ -381,7 +395,7 @@ def tree_to_dataframe(tree, coords=None, dataframe=None, frame_index=None):
                 coords[int(f)][int(j), i] for f, j in zip(frame_list, index_list)
             ]
     elif dataframe is not None:
-        dataframe = dataframe.copy()
+        data = dataframe.copy()
         assert len(track_df) == len(dataframe)
         df_len = len(track_df)
         if frame_index is None:
@@ -402,11 +416,11 @@ def tree_to_dataframe(tree, coords=None, dataframe=None, frame_index=None):
         assert (
             "__index" not in dataframe.columns
         ), "__index is reserved and cannot be used."
-        dataframe["__frame"] = [x[0] for x in frame_index]
-        dataframe["__index"] = [x[1] for x in frame_index]
+        data["__frame"] = [x[0] for x in frame_index]
+        data["__index"] = [x[1] for x in frame_index]
         track_df = _pd.merge(
             track_df,
-            dataframe,
+            data,
             on=["__frame", "__index"],
             how="outer",
         )
@@ -505,35 +519,39 @@ def _set_tracking(functions):
      _LapTrack._link_gap_split_merge_from_matrix) = functions
 
 
-def _predict(lt, coords, functions):
-    """``lt.predict(coords)`` with the given tracking functions, leaving the current ones in place."""
-    saved = _tracking_functions()
-    _set_tracking(functions)
-    try:
-        return lt.predict(coords)
-    finally:
-        _set_tracking(saved)
-
-
 _UPSTREAM_FUNCTIONS = (_UP["segment_df"], _UP["gap"], _UP["split_merge"], _UP["link"])
 _OUR_FUNCTIONS = (segment_df, gap_closing_matrix, splitting_merging_candidates, link_gap_split_merge_from_matrix)
 
 
+def _test_prediction(lt, coords, functions):
+    """Exercise the four stage functions without rebinding LapTrack's process-wide methods."""
+    segment, gap, split_merge, link = functions
+    tree = lt._predict_links(coords, [], [])
+    table, gap_dist = gap(lt, segment(coords, tree))
+    table, split_dist, split_nodes = split_merge(lt, table, coords, lt.splitting_cutoff, "first", lt.splitting_metric)
+    table, merge_dist, merge_nodes = split_merge(lt, table, coords, lt.merging_cutoff, "last", lt.merging_metric)
+    return link(lt, table, tree, gap_dist, split_dist, merge_dist, split_nodes, merge_nodes)
+
+
 def _selftest_tracking():
-    for seed, kwargs in ((1, dict(splitting_cost_cutoff=False, merging_cost_cutoff=False)),
-                         (2, dict(splitting_cost_cutoff=20, merging_cost_cutoff=20)),
-                         (3, dict(splitting_cost_cutoff=20, merging_cost_cutoff=False, gap_closing_max_frame_count=3))):
+    for seed, kwargs in ((1, dict(splitting_cutoff=False, merging_cutoff=False)),
+                         (2, dict(splitting_cutoff=20, merging_cutoff=20)),
+                         (3, dict(splitting_cutoff=20, merging_cutoff=False, gap_closing_max_frame_count=3))):
         coords = _problem(seed)
-        lt = _LapTrack(track_cost_cutoff=25, gap_closing_cost_cutoff=25, **{"gap_closing_max_frame_count": 2, **kwargs})
-        if _graph_key(_predict(lt, coords, _UPSTREAM_FUNCTIONS)) != _graph_key(_predict(lt, coords, _OUR_FUNCTIONS)):
+        lt = _LapTrack(cutoff=25, gap_closing_cutoff=25, **{"gap_closing_max_frame_count": 2, **kwargs})
+        if _graph_key(_test_prediction(lt, coords, _UPSTREAM_FUNCTIONS)) != _graph_key(
+            _test_prediction(lt, coords, _OUR_FUNCTIONS)
+        ):
             return False
     return True
 
 
 def _selftest_conversion():
-    coords = _problem(4)
-    lt = _LapTrack(track_cost_cutoff=25, gap_closing_cost_cutoff=25, splitting_cost_cutoff=20, merging_cost_cutoff=20)
-    tree = _predict(lt, coords, _UPSTREAM_FUNCTIONS)
+    coords = _problem(4, frames=2)
+    # A graph with a natural split, a merge and an isolated node validates all id tables.
+    tree = _nx.DiGraph()
+    tree.add_edges_from([((0, 0), (1, 0)), ((0, 0), (1, 1)), ((0, 1), (1, 0))])
+    tree.add_node((0, 2))
     for kwargs in ({"coords": coords}, {}):
         want = _UP["tree_to_dataframe"](tree, **kwargs)
         got = tree_to_dataframe(tree, **kwargs)

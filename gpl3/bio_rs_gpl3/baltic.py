@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Linear-time tree parsing and layout for baltic (© Gytis Dudas and contributors, GPL-3.0;
+"""Faster tree parsing and layout for baltic (© Gytis Dudas and contributors, GPL-3.0;
 tested with baltic 1.0.0).
 
 Two quadratic spots, both fixed in pure Python with identical results:
@@ -14,9 +14,8 @@ Two quadratic spots, both fixed in pure Python with identical results:
   ``int``, so the sums are exact) and each internal node is placed once, as soon as all its
   children are, with baltic's own formula; every ``x``, ``y`` and ``yRange`` is the same.
 
-With DEBUG logging enabled for baltic, unusual inputs (unhashable node indices, objects
-outside ``tree.Objects``, collapsed clades of non-integer width) and when baltic's own
-functions have been replaced, baltic's code runs instead.
+DEBUG logging, unsupported indices, and replaced upstream functions use baltic's
+code. Non-integer clade widths use baltic's original suffix sums to preserve rounding.
 
 ``install()`` / ``uninstall()`` patch ``baltic.make_tree`` (also in ``baltic.baltic`` and
 ``baltic.io``) and ``baltic.tree.Tree._assign_tree_coordinates``.
@@ -61,14 +60,12 @@ def _window(pattern, data, lo, hi):
 
 def make_tree(data, treeType, tre=None):
     """Drop-in for ``baltic.make_tree`` (identical tree)."""
-    if not _pristine() or _B.logger.isEnabledFor(logging.DEBUG):
+    if type(data) is not str or not _pristine() or _B.logger.isEnabledFor(logging.DEBUG):
         return _UP["make_tree"](data, treeType, tre)
     # baltic's make_tree, with ``re.match(p, data[a:b])`` written as ``p.match(data, a, b)``
     # and its debug-only log calls left out (DEBUG is off here)
     logger = _B.logger
     Reticulation = _B.Reticulation
-    if not isinstance(data, str):
-        data = str(data)
     assert data.endswith(";"), "Improperly formatted string: must end in semicolon"
     assert data.count("(") == data.count(")"), "Improperly formatted string: must have matching parentheses"
     if tre is None:
@@ -315,7 +312,6 @@ def _assign_tree_coordinates(self, order=None, padNodes=None):
         missing[id(k)] = n_missing
         if n_missing == 0:
             ready.append(k)
-    placed = []
     while ready:
         k = ready.pop()
         if k.index in drawn:
@@ -326,7 +322,6 @@ def _assign_tree_coordinates(self, order=None, padNodes=None):
         k.x = x
         k.y = y
         drawn[k.index] = None
-        placed.append(k)
         minYRange = min([min(child.yRange) if child.is_node() else child.y for child in k.children])
         maxYRange = max([max(child.yRange) if child.is_node() else child.y for child in k.children])
         setattr(k, "yRange", [minYRange, maxYRange])

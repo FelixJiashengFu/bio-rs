@@ -81,9 +81,9 @@ def lap(**kwargs):
 
 
 def test_sources_known_and_selftests_pass():
-    assert bl._source_ok("tracking") and bl._SELFTEST["tracking"]()
+    assert bl._source_ok("tracking") and bl.enabled("tracking")
     if HAS_CONVERSION:
-        assert bl._source_ok("conversion") and bl._SELFTEST["conversion"]()
+        assert bl._source_ok("conversion") and bl.enabled("conversion")
         assert bl.enabled()
     else:
         assert bl.enabled("tracking") and not bl.enabled("conversion")
@@ -262,7 +262,37 @@ def test_unknown_upstream_version_uses_upstream(monkeypatch):
     got = lt.predict(coords)
     assert graph_key(want) == graph_key(got)
     assert not bl.enabled("tracking")
-    assert {"gap", "split_merge", "link"} <= set(called)
+    assert {"segment_df", "gap", "split_merge", "link"} <= set(called)
+
+
+def test_selftests_do_not_rebind_upstream_functions(monkeypatch):
+    before = bl._tracking_functions()
+    monkeypatch.setattr(bl, "_STATE", {})
+
+    def forbid_rebind(*args):
+        pytest.fail("a self-test must not modify LapTrack's live functions")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(bl, "_set_tracking", forbid_rebind)
+        assert bl.enabled("tracking")
+        if HAS_CONVERSION:
+            assert bl.enabled("conversion")
+    assert bl._tracking_functions() == before
+
+
+def test_selftest_failure_uses_upstream(monkeypatch):
+    coords = make_coords(33, frames=4, points=4)
+    lt = lap(**CONFIGS[1])
+    want = lt.predict(coords)
+
+    def fail():
+        raise RuntimeError("incompatible optional dependency")
+
+    monkeypatch.setattr(bl, "_STATE", {})
+    monkeypatch.setitem(bl._SELFTEST, "tracking", fail)
+    bl.install()
+    assert graph_key(lt.predict(coords)) == graph_key(want)
+    assert not bl.enabled("tracking")
 
 
 def test_other_segment_tables_use_upstream():
@@ -277,7 +307,8 @@ def test_other_segment_tables_use_upstream():
     assert not bl._plain_table(segs.iloc[0:0], "first_frame")
     assert bl._plain_table(segs, "first_frame", "last_index")
     assert not bl._plain_table(segs, "no_such_column")
-    assert bl._node_set([[1, 2], (3, 4)]) == {(1, 2), (3, 4)}
+    assert bl._node_set([(1, 2), (3, 4)]) == {(1, 2), (3, 4)}
+    assert bl._node_set([[1, 2], (3, 4)]) is None
     assert bl._node_set([[[1], 2]]) is None
 
 

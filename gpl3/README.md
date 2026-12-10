@@ -8,24 +8,19 @@ stays permissively licensed and never imports this package.
 不会导入本包。
 
 ```bash
-pip install -e gpl3
+python -m pip install ./gpl3 baltic peptides toytree treeswift
 ```
 
 ```python
-from bio_rs_gpl3 import baltic, peptides, toytree, treeswift
-baltic.install()                       # linear-time make_tree and tree layout, identical trees
-peptides.install()                     # Peptide.descriptors() and its 17 families via Rust, identical values
-toytree.install()                      # linear-time ToyTree._update, identical trees
-treeswift.install()                    # Tree.distance_matrix built in Rust, identical dicts
-leaves, D = treeswift.distance_matrix_array(tree)   # NumPy matrix, same numbers
+import treeswift as upstream
+from bio_rs_gpl3 import treeswift
+
+tree = upstream.read_tree_newick("(A:1,B:2);")
+leaves, distances = treeswift.distance_matrix_array(tree)
+assert distances[0, 1] == 3.0
 ```
 
-| Upstream | What | Speed-up |
-|---|---|---|
-| baltic 1.0.0 | `make_tree` / `sort_branches`, 20,000 tips | 6× / 9× |
-| peptides 0.5.0 | `Peptide.descriptors()`, 300 aa | about 40× |
-| toytree 3.0.11 | `toytree.tree(newick)`, 20,000 tips | about 128× |
-| TreeSwift 1.1.51 | `distance_matrix()`, 2,000 leaves | 2.3× (dict) / 43× (array) |
+Run the installation command from the repository root after [installing the main wheel](../README.md#install-from-source). Each adapter exposes `install()` and `uninstall()`. The direct TreeSwift API above needs neither. See the [usage guide](../docs/USAGE.md), [tested versions](../README.md#libraries-at-a-glance), and [benchmark archive](../bench/RESULTS.md).
 
 toytree's package metadata says GPLv3 while its LICENSE.txt is BSD-3-Clause, and peptides'
 metadata carries the GPL-3.0 text while its classifier says MIT; this package follows the stricter

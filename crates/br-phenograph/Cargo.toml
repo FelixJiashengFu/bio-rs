@@ -4,6 +4,8 @@ description = "PhenoGraph's Jaccard kernel: shared-neighbour coefficients of a k
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 license = "MIT"
 publish = false
 

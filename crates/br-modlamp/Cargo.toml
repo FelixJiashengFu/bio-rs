@@ -4,6 +4,8 @@ description = "modlAMP's auto- and cross-correlation peptide descriptors with CP
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 license = "BSD-3-Clause AND PSF-2.0"
 publish = false
 

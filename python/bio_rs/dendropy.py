@@ -1,30 +1,29 @@
 """Fast patristic distance matrices for ``DendroPy`` (tested with 5.1.3).
 
 ``Tree.phylogenetic_distance_matrix()`` (``PhylogeneticDistanceMatrix.
-compile_from_tree``) walks every pair of taxa in Python; 2,000 taxa take about
-16 s. bio-rs runs the same walk in Rust and fills the same dictionaries in the
-same order, with each distance summed in the same order, so the resulting
-object compares equal to (and iterates like) the upstream one.
+compile_from_tree``) walks every pair of taxa in Python. bio-rs runs the same
+walk in Rust and fills the same dictionaries, keeping the order of operations.
 
 * ``install()`` / ``uninstall()`` — patch ``PhylogeneticDistanceMatrix.
-  compile_from_tree``. Trees outside the fast path (``is_store_path_edges``,
-  edge lengths that are not ``float``/``None``, leaves without a unique taxon,
-  fewer than two leaves) use the original method unchanged.
+  compile_from_tree``. Custom upstream subclasses, requests for path edges,
+  length types other than ``float``/``None``, leaves without a unique taxon,
+  and fewer than two leaves use the original method.
 * The standardized-effect-size null models (``standardized_effect_size_mean_
   pairwise_distance`` / ``..._mean_nearest_taxon_distance``, i.e. SES-MPD,
   SES-MNTD, NRI/NTI) rebuild an n × n dictionary for every randomization
-  replicate. With ``install()`` the replicates are evaluated in Rust: the
-  random shuffles are still drawn with the same ``rng.shuffle`` calls on the
-  same lists, and each statistic is summed exactly like CPython's ``sum()``,
-  so the results (and the RNG state afterwards) are identical.
-* ``patristic_matrix(tree)`` (new) — ``(taxa, ndarray)`` of all leaf-to-leaf
+  replicate. With ``install()`` the replicates are evaluated in Rust for
+  ``random.Random``. The same Python shuffles fill the same taxon order, each
+  statistic follows CPython's ``sum()``, and the final RNG state is preserved.
+* ``patristic_matrix(tree)`` returns ``(taxa, ndarray)`` of all leaf-to-leaf
   distances in left-to-right leaf order, without building any dictionaries.
 """
 import collections
 import math
+import random
 import sys
 
 import numpy as np
+from dendropy import Node, Taxon, Tree
 from dendropy.calculate import phylogeneticdistance as _pd
 from dendropy.calculate import statistics as _stats
 
@@ -36,18 +35,29 @@ _PDM = _pd.PhylogeneticDistanceMatrix
 _UP = {"compile_from_tree": _PDM.compile_from_tree,
        "_calculate_standardized_effect_size": _PDM._calculate_standardized_effect_size}
 _STATS = {"_calculate_mean_pairwise_distance": "mpd", "_calculate_mean_nearest_taxon_distance": "mntd"}
+_SES_METHODS = {name: getattr(_PDM, name) for name in (
+    "clone", "shuffle_taxa", "_get_distance_matrix_and_normalization_factor", *_STATS,
+)}
 _COMPENSATED = sys.version_info >= (3, 12)
 
 
 def _flatten(tree):
     """Post-order nodes, child index lists, edge lengths; ``None`` if not on the fast path."""
+    if type(tree) is not Tree:
+        return None
     nodes = list(tree.postorder_node_iter())
     index = {id(nd): i for i, nd in enumerate(nodes)}
+    if len(index) != len(nodes):
+        return None
     children, edge, taxa = [], [], []
     seen = set()
     nleaves = 0
     for nd in nodes:
-        ch = nd._child_nodes
+        if type(nd) is not Node:
+            return None
+        ch = nd.child_nodes()
+        if any(c.parent_node is not nd or id(c) not in index for c in ch):
+            return None
         children.append([index[id(c)] for c in ch])
         length = nd.edge.length
         if length is not None and type(length) is not float:
@@ -56,7 +66,7 @@ def _flatten(tree):
         tx = nd.taxon
         if not ch:
             nleaves += 1
-            if tx is None or id(tx) in seen:
+            if type(tx) is not Taxon or id(tx) in seen:
                 return None
             seen.add(id(tx))
         taxa.append(tx)
@@ -67,7 +77,7 @@ def _flatten(tree):
 
 def compile_from_tree(self, tree):
     """Drop-in ``PhylogeneticDistanceMatrix.compile_from_tree``."""
-    flat = None if self.is_store_path_edges else _flatten(tree)
+    flat = _flatten(tree) if type(self) is _PDM and not self.is_store_path_edges else None
     if flat is None:
         return _UP["compile_from_tree"](self, tree)
     nodes, children, edge, taxa = flat
@@ -81,15 +91,19 @@ def compile_from_tree(self, tree):
     self._taxon_phylogenetic_distances = dist
     self._taxon_phylogenetic_path_steps = steps
     self._mrca = mrca
-    # upstream leaves the walk's bookkeeping on the root node
+    # Upstream replaces this bookkeeping on every node and retains it only on
+    # the current root. An earlier compile may have used a different root.
+    for node in nodes[:-1]:
+        if hasattr(node, "desc_paths"):
+            del node.desc_paths
     nodes[-1].desc_paths = root_desc
 
 
 def patristic_matrix(tree):
     """``(taxa, D)``: ``D[i, j]`` is the patristic distance between leaf taxa ``i`` and ``j``.
 
-    Values are bit-identical to ``tree.phylogenetic_distance_matrix().patristic_distance``.
-    Missing edge lengths count as 0, as in DendroPy.
+    Float and missing edge lengths use DendroPy's order of addition. Other numeric
+    edge lengths are converted to float. Missing edge lengths count as 0.
     """
     nodes = list(tree.postorder_node_iter())
     index = {id(nd): i for i, nd in enumerate(nodes)}
@@ -127,17 +141,19 @@ def _calculate_standardized_effect_size(self, statisticf_name, comparison_regime
             is_normalize_by_tree_size, null_model_type, num_randomization_replicates, rng)
     kind = _STATS.get(statisticf_name)
     if (kind is None or type(self) is not _PDM or type(num_randomization_replicates) is not int
-            or num_randomization_replicates < 1 or self._taxon_phylogenetic_path_edges):
+            or num_randomization_replicates < 1 or self._taxon_phylogenetic_path_edges
+            or type(comparison_regimes) not in (list, tuple)
+            or type(rng if rng is not None else _pd.GLOBAL_RNG) is not random.Random
+            or any(getattr(getattr(self, name, None), "__func__", None) is not method
+                   for name, method in _SES_METHODS.items())):
         return up(*args)
     # the null-model matrix is a clone whose taxon set is set(self._mapped_taxa)
     taxa = list(set(self._mapped_taxa))
     pos = {id(t): i for i, t in enumerate(taxa)}
-    if len(pos) != len(taxa):
-        return up(*args)
     dmatrix, norm = self._get_distance_matrix_and_normalization_factor(
         is_weighted_edge_distances=is_weighted_edge_distances,
         is_normalize_by_tree_size=is_normalize_by_tree_size)
-    if type(norm) is not float or set(map(id, dmatrix)) != set(pos):
+    if type(norm) is not float or norm == 0.0 or set(map(id, dmatrix)) != set(pos):
         return up(*args)
     table = _distance_table(dmatrix, taxa, is_weighted_edge_distances)
     if table is None:
@@ -146,19 +162,18 @@ def _calculate_standardized_effect_size(self, statisticf_name, comparison_regime
     try:
         for regime in comparison_regimes:
             if kind == "mpd":
-                pairs = list(regime)
-                if not pairs:
+                if type(regime) not in (list, tuple) or not regime:
                     return up(*args)
-                a = np.array([pos[id(t1)] for t1, _ in pairs], dtype=np.int64)
-                b = np.array([pos[id(t2)] for _, t2 in pairs], dtype=np.int64)
+                a = np.array([pos[id(t1)] for t1, _ in regime], dtype=np.int64)
+                b = np.array([pos[id(t2)] for _, t2 in regime], dtype=np.int64)
                 enc.append(("mpd", [a, b]))
             else:
-                if not isinstance(regime, dict) or not regime:
+                if type(regime) is not dict or not regime:
                     return up(*args)
                 focal, offsets, others = [], [0], []
                 for t1 in regime:
                     lst = regime[t1]
-                    if not lst:
+                    if type(lst) not in (list, tuple) or not lst:
                         return up(*args)
                     focal.append(pos[id(t1)])
                     others.extend(pos[id(t2)] for t2 in lst)
@@ -169,9 +184,6 @@ def _calculate_standardized_effect_size(self, statisticf_name, comparison_regime
         return up(*args)
     statisticf_kwargs = {"is_weighted_edge_distances": is_weighted_edge_distances,
                          "is_normalize_by_tree_size": is_normalize_by_tree_size}
-    observed = []
-    for regime in comparison_regimes:
-        observed.append(getattr(self, statisticf_name)(comparison_regime=regime, **statisticf_kwargs))
     if rng is None:
         rng = _pd.GLOBAL_RNG
     perms = np.empty((num_randomization_replicates, len(taxa)), dtype=np.int64)
@@ -179,6 +191,10 @@ def _calculate_standardized_effect_size(self, statisticf_name, comparison_regime
         reordered = list(taxa)
         rng.shuffle(reordered)
         perms[r] = [pos[id(t)] for t in reordered]
+        if r == 0:
+            statistic = getattr(self, statisticf_name)
+            observed = [statistic(comparison_regime=regime, **statisticf_kwargs)
+                        for regime in comparison_regimes]
     if is_weighted_edge_distances:
         null = _rs.ses_null(table, None, perms, enc, norm, _COMPENSATED)
     else:

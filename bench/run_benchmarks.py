@@ -1,29 +1,29 @@
-"""bio-rs benchmarks: upstream vs bio-rs on synthetic inputs (min of 3 interleaved rounds).
+"""Time upstream and bio-rs on synthetic inputs after `maturin develop --release`.
 
-Run from the repository root after ``maturin develop --release``:
-    python bench/run_benchmarks.py [--quick]
-The GPL adapter benchmarks run only if ``bio-rs-gpl`` / ``bio-rs-gpl3`` are installed.
+Use `--list-suites` to see the individually selectable benchmarks, and see
+`bench/RESULTS.md` for an environment and a recorded run.
 """
 import argparse
 import gc
 import io
+import platform
 import random
 import sys
 import time
+from importlib import import_module
+from importlib.metadata import version
+from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, "tests")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 
 
-def best(fn, rounds):
-    ts = []
-    for _ in range(rounds):
-        gc.collect()
-        t = time.perf_counter()
-        fn()
-        ts.append(time.perf_counter() - t)
-    return min(ts)
+def elapsed(fn):
+    gc.collect()
+    start = time.perf_counter()
+    fn()
+    return time.perf_counter() - start
 
 
 def bench_pyliftover(quick):
@@ -91,7 +91,6 @@ def bench_obonet(quick):
 
 
 def bench_newick(quick):
-    import newick
     from test_dendropy import random_newick
 
     from bio_rs import newick as bn
@@ -709,23 +708,100 @@ def bench_ihm(quick):
     return [(f"python-ihm dumper.write to mmCIF, {n_atoms:,} atoms (the model's own atom generator is in the time)", dump(False), dump(True))]
 
 
+SELECTABLE_SUITES = {
+    "pyliftover": (bench_pyliftover, ("pyliftover", "pytest")),
+    "dendropy": (bench_dendropy, ("DendroPy", "pytest")),
+    "obonet": (bench_obonet, ("obonet", "networkx", "pytest")),
+    "newick": (bench_newick, ("newick", "DendroPy", "pytest")),
+    "vcfpy": (bench_vcfpy, ("vcfpy",)),
+    "pyvcf": (bench_pyvcf, ("PyVCF3",)),
+    "laptrack": (bench_laptrack, ("laptrack", "pandas", "networkx", "scipy")),
+    "atomium": (bench_atomium, ("atomium", "scipy")),
+    "ihm": (bench_ihm, ("ihm",)),
+}
+
+LEGACY_RUN = (
+    bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy,
+    bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_goatools,
+    bench_sigprofiler, bench_dnachisel, bench_laptrack, bench_atomium, bench_ihm,
+    bench_eon, bench_propy, bench_gpl3,
+)
+
+FEATURE_CHECKS = {"laptrack": ("tracking", "conversion"), "atomium": (), "ihm": ()}
+
+
+def positive_int(raw):
+    count = int(raw)
+    if count < 1:
+        raise argparse.ArgumentTypeError("expected a positive integer")
+    return count
+
+
+def selected_factories(suites):
+    for suite in suites:
+        factory, dependencies = SELECTABLE_SUITES[suite]
+        resolved = ", ".join(f"{dep}=={version(dep)}" for dep in dependencies)
+        print(f"{suite}: {resolved}", flush=True)
+        if suite in FEATURE_CHECKS:
+            adapter = import_module(f"bio_rs.{suite}")
+            for feature in FEATURE_CHECKS[suite] or (None,):
+                enabled = adapter.enabled(feature) if feature else adapter.enabled()
+                state = "enabled" if enabled else "disabled (upstream fallback)"
+                print(f"{suite} {feature or 'fast path'}: {state}", flush=True)
+        yield factory
+
+
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--quick", action="store_true")
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--quick", action="store_true", help="use smaller inputs and one measured round by default")
+    ap.add_argument("--list-suites", action="store_true", help="list suites available for --suite")
+    ap.add_argument("--suite", action="append", choices=SELECTABLE_SUITES, help="run only this suite; repeat to combine suites")
+    ap.add_argument("--rounds", type=positive_int, help="override the number of measured rounds for selected suites")
+    ap.add_argument("--warmups", type=positive_int, help="run both paths this many times before timing selected suites")
     args = ap.parse_args()
-    rounds = 1 if args.quick else 3
+    if args.list_suites:
+        for suite, (_, dependencies) in SELECTABLE_SUITES.items():
+            print(f"{suite}\t{', '.join(dependencies)}")
+        return
+    if not args.suite and (args.rounds or args.warmups):
+        ap.error("--rounds and --warmups require --suite")
+
+    rounds = args.rounds or (1 if args.quick else 3)
+    warmups = args.warmups or 0
+    factories = selected_factories(dict.fromkeys(args.suite)) if args.suite else LEGACY_RUN
     rows = []
-    for mk in (bench_pyliftover, bench_dendropy, bench_obonet, bench_newick, bench_vcfpy, bench_pyvcf, bench_pyvolve, bench_modlamp, bench_phenograph, bench_goatools, bench_sigprofiler, bench_dnachisel, bench_laptrack, bench_atomium, bench_ihm, bench_eon, bench_propy, bench_gpl3):
-        for name, up, fast in mk(args.quick):
-            tu, tf = [], []
-            for _ in range(rounds):
-                tu.append(best(up, 1))
-                tf.append(best(fast, 1))
-            rows.append((name, min(tu), min(tf)))
-            print(f"{name}: upstream {min(tu):.4f} s, bio-rs {min(tf):.4f} s, {min(tu) / min(tf):.1f}x", flush=True)
+    try:
+        if args.suite:
+            print(f"{platform.python_implementation()} {platform.python_version()} · NumPy {np.__version__} · "
+                  f"{platform.system()} {platform.machine()} · bio-rs {version('bio-rs')}", flush=True)
+            print(f"{'Quick' if args.quick else 'Full-size'} inputs, minimum of {rounds} rounds per path, "
+                  f"{warmups} untimed rounds per path", flush=True)
+        for factory in factories:
+            cases = factory(args.quick)
+            if not cases:
+                print(f"SKIP {factory.__name__}: optional dependencies unavailable", file=sys.stderr)
+                if args.suite:
+                    ap.exit(1)
+            for name, upstream, fast in cases:
+                for _ in range(warmups):
+                    upstream()
+                    fast()
+                tu, tf = [], []
+                for round_index in range(rounds):
+                    if round_index % 2 == 0:
+                        tu.append(elapsed(upstream))
+                        tf.append(elapsed(fast))
+                    else:
+                        tf.append(elapsed(fast))
+                        tu.append(elapsed(upstream))
+                a, b = min(tu), min(tf)
+                rows.append((name, a, b))
+                print(f"{name}: upstream {a:.6g} s, bio-rs {b:.6g} s, {a / b:.1f}x", flush=True)
+    except ImportError as exc:
+        ap.exit(1, f"Benchmark dependency unavailable: {exc}\nUse --list-suites for per-suite dependencies.\n")
     print("\n| Benchmark | upstream | bio-rs | speed-up |\n|---|---|---|---|")
     for name, a, b in rows:
-        print(f"| {name} | {a:.3g} s | {b:.3g} s | {a / b:.1f}× |")
+        print(f"| {name} | {a:.4g} s | {b:.4g} s | {a / b:.1f}× |")
 
 
 if __name__ == "__main__":

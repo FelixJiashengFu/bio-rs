@@ -69,6 +69,17 @@ def test_single_node_and_broken_tree():
     assert a == b and a is not None
 
 
+def test_node_subclass_uses_its_own_hash_protocol():
+    class UnhashableNode(toytree.Node):
+        __hash__ = None
+
+    def run():
+        with pytest.raises(TypeError, match="unhashable type"):
+            ToyTree(UnhashableNode("a"))
+
+    both(run)
+
+
 def test_install_uninstall():
     orig = ToyTree._update
     btt.install()
