@@ -2,6 +2,11 @@ name: Build release wheels
 
 on:
   workflow_dispatch:
+    inputs:
+      draft-tag:
+        description: Existing draft release tag to receive the tested wheels
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -87,3 +92,33 @@ jobs:
           name: wheel-${{ matrix.platform }}
           path: dist/*.whl
           if-no-files-found: error
+
+  attach-to-draft:
+    if: github.ref == 'refs/heads/main' && inputs.draft-tag != ''
+    needs: wheel
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      DRAFT_TAG: ${{ inputs.draft-tag }}
+    steps:
+      - name: Download the tested wheels
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: wheel-*
+          merge-multiple: true
+          path: dist
+      - name: Upload wheels and checksums to the existing draft
+        working-directory: dist
+        run: |
+          [[ "$DRAFT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          release_target=$(gh release view "$DRAFT_TAG" --json isDraft,targetCommitish \
+            --jq 'select(.isDraft) | .targetCommitish')
+          [[ "$release_target" == "$GITHUB_SHA" ]]
+          wheels=("bio_rs-${DRAFT_TAG#v}-cp310-abi3-"*.whl)
+          [[ ${#wheels[@]} -eq 3 ]]
+          LC_ALL=C sha256sum "${wheels[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          gh release upload "$DRAFT_TAG" "${wheels[@]}" SHA256SUMS --clobber
