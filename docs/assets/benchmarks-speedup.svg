@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 1040" role="img" aria-label="Benchmark Speed-up Across All 21 Accelerated Libraries">
-  <title>Benchmark Speed-up Across All 21 Accelerated Libraries</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 1040" role="img" aria-label="November 2026 Benchmark Archive">
+  <title>November 2026 Benchmark Archive</title>
   <defs>
     <linearGradient id="b-rust" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#c2410c"/>
@@ -12,8 +12,8 @@
   </defs>
   <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Segoe UI', sans-serif">
     <rect width="1160" height="1040" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
-    <text x="36" y="42" fill="#0f172a" font-size="19" font-weight="800">Benchmark Speed-up Across All 21 Accelerated Libraries</text>
-    <text x="36" y="65" fill="#475569" font-size="12.5">Peak verified speed-up per library (best of 3 interleaved rounds, log₁₀ scale) · Full 42-row log: bench/RESULTS.md</text>
+    <text x="36" y="42" fill="#0f172a" font-size="19" font-weight="800">November 2026 Benchmark Archive</text>
+    <text x="36" y="65" fill="#475569" font-size="12.5">Selected archived speed-ups (log₁₀ scale) · Workloads, versions and all 42 rows: bench/RESULTS.md</text>
 
     <!-- Legend -->
     <rect x="664" y="28" width="12" height="12" rx="3" fill="#ea580c"/>

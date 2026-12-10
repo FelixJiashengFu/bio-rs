@@ -1,6 +1,7 @@
 use br_dendropy::{null_model, tree_length, walk, Dist, Event, Regime, Tree};
 use numpy::{PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
 use numpy::{IntoPyArray, PyArray2};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyFrozenSet, PyList, PySet, PyTuple};
 
@@ -13,7 +14,11 @@ use pyo3::types::{PyDict, PyFrozenSet, PyList, PySet, PyTuple};
 fn compile_pdm<'py>(py: Python<'py>, nodes: Vec<Bound<'py, PyAny>>, children: Vec<Vec<u32>>,
                     edge: Vec<Option<f64>>, taxa: Vec<Bound<'py, PyAny>>)
                     -> PyResult<Bound<'py, PyTuple>> {
+    crate::trees::check(&children, &edge)?;
     let n = nodes.len();
+    if n != children.len() || n != taxa.len() {
+        return Err(PyValueError::new_err("nodes and taxa must have one entry per tree node"));
+    }
     let mapped = PySet::empty(py)?;
     let pairs = PySet::empty(py)?;
     let dist = PyDict::new(py);
@@ -103,6 +108,7 @@ fn compile_pdm<'py>(py: Python<'py>, nodes: Vec<Bound<'py, PyAny>>, children: Ve
 #[pyfunction]
 fn patristic_matrix<'py>(py: Python<'py>, children: Vec<Vec<u32>>, edge: Vec<Option<f64>>)
                          -> PyResult<(Vec<u32>, Bound<'py, PyArray2<f64>>)> {
+    crate::trees::check(&children, &edge)?;
     let (order, mat) = py.detach(|| {
         let n = children.len();
         let tree = Tree { children: &children, edge: &edge };

@@ -4,6 +4,8 @@ description = "python-ihm's mmCIF loop-row text: value formatting and 80-column 
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 license = "MIT"
 publish = false
 

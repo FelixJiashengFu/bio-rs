@@ -1,0 +1,24 @@
+# Direct dependencies for the CPython 3.12 parity job. Install the local wheels separately.
+atomium==1.0.11
+baltic==1.0.0
+DendroPy==5.1.3
+GOATOOLS==1.6.9
+ihm==2.13
+laptrack==0.17.1
+modlamp==4.3.3
+networkx==3.7
+newick==1.11.0
+numpy==2.5.5
+obonet==1.4.0
+pandas==3.1.2
+peptides==0.5.0
+PhenoGraph==1.5.7
+propy3==2.0.1
+pyliftover==0.4.1
+pytest==9.2.0
+PyVCF3==1.0.4
+scipy==1.18.1
+SigProfilerMatrixGenerator==1.6.0
+toytree==3.0.11
+TreeSwift==1.1.51
+vcfpy==0.14.2

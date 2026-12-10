@@ -48,14 +48,23 @@ def _fast(self, chromosome, position, strand="+"):
                 idx = index_for(self)
             except Exception:
                 return _UP["convert_coordinate"](self, chromosome, position, strand)
-            return idx.convert_coordinate(chromosome, position, strand == "+")
+            try:
+                return idx.convert_coordinate(chromosome, position, strand == "+")
+            except UnicodeEncodeError:
+                # Python strings can contain surrogate code points that Rust's str cannot.
+                return _UP["convert_coordinate"](self, chromosome, position, strand)
     return _UP["convert_coordinate"](self, chromosome, position, strand)
 
 
 def _as_positions(positions):
     a = np.asarray(positions)
+    if a.size == 0 and not isinstance(positions, np.ndarray):
+        return np.empty(0, dtype=np.int64)
     if a.dtype.kind not in "iub":
         raise TypeError("positions must be integers")
+    limit = 1 << 53
+    if a.size and (int(a.min()) <= -limit or int(a.max()) >= limit):
+        raise ValueError("coordinate outside the exactly representable range")
     return np.ascontiguousarray(a.astype(np.int64, copy=False).ravel())
 
 
@@ -65,11 +74,14 @@ class LiftOver(_lo.LiftOver):
     convert_coordinate = _fast
 
     def convert_coordinates(self, chroms, positions, strand="+"):
-        """``[self.convert_coordinate(c, p, strand) for c, p in zip(chroms, positions)]``.
+        """Return the scalar lookup result for each position in flattened order.
 
-        ``chroms`` may be one ``str`` used for every position. Positions are
-        returned as Python ``int`` whatever their input dtype.
+        ``chroms`` may be one name or a sequence with one name per position.
+        Names are ``str`` or ASCII ``bytes``. Positions must be integers with
+        absolute value below ``2**53``. Unequal lengths raise ``ValueError``.
         """
+        if type(chroms) is bytes:
+            chroms = chroms.decode("ascii")
         if not isinstance(chroms, str):
             chroms = [c.decode("ascii") if type(c) is bytes else c for c in chroms]
             if not all(type(c) is str for c in chroms):
@@ -81,8 +93,12 @@ class LiftOver(_lo.LiftOver):
 
         Returns a dict of NumPy arrays: ``chrom`` (target chromosome name, or
         ``None`` where there is no hit), ``pos``, ``strand`` ('+'/'-'), ``score``
-        and ``n_hits`` (how many chains cover the position).
+        and ``n_hits`` (how many chains cover the position). Missing hits have
+        ``pos=0``, ``strand='+'``, and ``score=0``. Positions follow the same
+        range and flattening rules as ``convert_coordinates``.
         """
+        if type(chrom) is bytes:
+            chrom = chrom.decode("ascii")
         chains = self.chain_file.chains
         ci, pos, minus, nhit = index_for(self).lift_array(chrom, _as_positions(positions), strand == "+")
         names = np.array([c.target_name for c in chains] + [None], dtype=object)

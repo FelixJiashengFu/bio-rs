@@ -31,8 +31,15 @@ def test_tag_line_fuzz(seed):
             s += "\n"
         if rnd.random() < 0.05:
             s = s[: len(s) // 2] + "\n" + s[len(s) // 2:]
-        b = rs.parse_tag_line_fields(s)
-        assert up_parse(s) == (None if b is None else R.TagLine(*b)), repr(s)
+        want = up_parse(s)
+        b = rs.parse_tag_line_fields(s, bo._MODERN)
+        if b is not None:
+            assert want == R.TagLine(*b), repr(s)
+        if want is None:
+            with pytest.raises(ValueError):
+                bo.parse_tag_line(s)
+        else:
+            assert want == bo.parse_tag_line(s), repr(s)
 
 
 REAL_LINES = [
@@ -55,8 +62,6 @@ REAL_LINES = [
 
 def test_real_style_lines():
     for line in REAL_LINES:
-        b = rs.parse_tag_line_fields(line)
-        assert up_parse(line) == R.TagLine(*b)
         assert bo.parse_tag_line(line) == R.parse_tag_line(line)
 
 
@@ -91,8 +96,25 @@ def synthetic_obo(seed, n_terms=400):
 @pytest.mark.parametrize("seed", range(3))
 @pytest.mark.parametrize("include_clauses", [False, True])
 def test_get_sections_identical(seed, include_clauses):
+    assert bo._MODERN is not None
     lines = io.StringIO(synthetic_obo(seed)).readlines()
-    assert bo.get_sections(iter(lines), include_clauses) == UP_GET(iter(lines), include_clauses)
+    got = bo.get_sections(iter(lines), include_clauses)
+    want = UP_GET(iter(lines), include_clauses)
+    assert type(got) is type(want)
+    assert got == want
+
+
+def test_obo_modifiers_comments_and_surrogate_text():
+    lines = [
+        "format-version: 1.4\n", "\n", "[Term]\n", "id: TST:1\n",
+        'synonym: "text ! inside {quotes}" EXACT []   {source=x}   ! outside\n',
+        "name: title   {source=y}   ! final comment\n",
+        "comment: lone surrogate \udcff\n",
+    ]
+    for line in lines[4:]:
+        assert bo.parse_tag_line(line) == R.parse_tag_line(line)
+    assert bo.get_sections(iter(lines[:-1]), True) == UP_GET(iter(lines[:-1]), True)
+    assert bo.get_sections(iter(lines), True) == UP_GET(iter(lines), True)
 
 
 @pytest.mark.parametrize("ignore_obsolete", [True, False])

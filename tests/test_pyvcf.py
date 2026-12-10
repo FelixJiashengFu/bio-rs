@@ -200,6 +200,12 @@ def test_namedtuple_check():
     assert not bp._plain_namedtuple(tuple)
 
 
+def test_python_string_sample_with_surrogate():
+    text = HEADER + "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\tS2\n"
+    text += "chr1\t1\t.\tA\tC\t50\tPASS\t.\tGT:XS\t0/1:ordinary\t0/0:text\udcff\n"
+    both(text)
+
+
 def test_install_uninstall():
     orig = P.Reader._parse_samples
     bp.install()

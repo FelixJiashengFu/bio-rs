@@ -79,6 +79,24 @@ def test_non_contiguous_input():
     check(idx)
 
 
+def test_unrecognized_kernel_uses_upstream(monkeypatch):
+    idx = knn(20, 4, 5)
+    monkeypatch.setattr(bp, "_source_ok", lambda kernel: False)
+    monkeypatch.setattr(bp._rs, "jaccard", lambda a: pytest.fail("unrecognized kernel called Rust"))
+    assert not bp.enabled()
+    check(idx, parallel=False)
+
+
+def test_changed_parallel_helper_uses_upstream(monkeypatch):
+    idx = knn(20, 4, 5)
+    target = object()
+    assert bp.enabled()
+    monkeypatch.setattr(core, "calc_jaccard", lambda i, idx: None)
+    monkeypatch.setitem(bp._UP, "parallel_jaccard_kernel", lambda idx: target)
+    assert bp.parallel_jaccard_kernel(idx) is target
+    assert bp.enabled("serial") and not bp.enabled("parallel")
+
+
 @pytest.mark.parametrize("bad", ["negative", "too_large", "float", "list", "empty_rows", "k0", "3d"])
 def test_falls_back(bad, monkeypatch):
     idx = knn(50, 6, 1)

@@ -144,3 +144,9 @@ def test_install_uninstall():
     assert P.RecordParser._handle_calls is bv._handle_calls
     bv.uninstall()
     assert P.RecordParser._handle_calls is orig
+
+
+def test_python_string_sample_with_surrogate():
+    text = HEADER + "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\tS2\n"
+    text += "chr1\t1\t.\tA\tC\t50\tPASS\t.\tGT:XS\t0/1:ordinary\t0/0:text\udcff\n"
+    both(text)

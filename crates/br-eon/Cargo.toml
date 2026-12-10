@@ -4,6 +4,8 @@ description = "EoN's Gillespie SIR/SIS loops on a CSR graph, drawing from a NumP
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 license = "MIT"
 publish = false
 

@@ -12,7 +12,8 @@
 //! running bound on its rounding error. A comparison is trusted only when the log ratio is
 //! further from zero than [`MARGIN`] plus twice that bound; Boost's pmf agrees with the exact
 //! ratio to about 1e-10 in the log, a thousand times inside the margin. Anything closer, and any
-//! table whose `pmf(a)` is below [`MIN_PEXACT`], is reported as undecided and goes to SciPy itself.
+//! table whose `pmf(a)` is below [`MIN_PEXACT`] or requires a long ladder, is reported as
+//! undecided and goes to SciPy itself.
 //!
 //! The result is which branch SciPy takes and, where it searches, the index it finds, so the
 //! caller evaluates only the tail sums with SciPy's own functions and gets SciPy's bits.
@@ -25,6 +26,8 @@ pub const MARGIN: f64 = 1e-7;
 pub const MIN_PEXACT: f64 = 1e-290;
 /// Largest grand total accepted: products of two margins stay exact in an `f64`.
 pub const MAX_TOTAL: i64 = 1 << 26;
+// Bound each worker's allocation and recurrence work independently of the grand total.
+const MAX_LADDER_STEPS: i64 = 1 << 16;
 
 /// What SciPy's two-sided branch does with one table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,11 +148,13 @@ pub fn mode(n: i64, n1: i64, n2: i64) -> i64 {
 /// grand total at most [`MAX_TOTAL`], and `pexact = hypergeom.pmf(a, a+b+c+d, a+b, a+c)` as SciPy
 /// computes it.
 pub fn plan(a: i64, b: i64, c: i64, d: i64, pexact: f64) -> Plan {
-    let (n1, n2, n) = (a + b, c + d, a + c);
-    if a < 0 || b < 0 || c < 0 || d < 0 || n1 == 0 || n2 == 0 || n == 0 || b + d == 0 {
+    if [a, b, c, d].iter().any(|v| !(0..=MAX_TOTAL).contains(v))
+        || !(MIN_PEXACT..=1.0).contains(&pexact)
+    {
         return Plan::Undecided;
     }
-    if n1 + n2 > MAX_TOTAL || pexact.is_nan() || pexact < MIN_PEXACT || !pexact.is_finite() {
+    let (n1, n2, n) = (a + b, c + d, a + c);
+    if n1 == 0 || n2 == 0 || n == 0 || b + d == 0 || n1 + n2 > MAX_TOTAL {
         return Plan::Undecided;
     }
     let (lo_s, hi_s) = ((n - n2).max(0), n1.min(n));
@@ -160,7 +165,10 @@ pub fn plan(a: i64, b: i64, c: i64, d: i64, pexact: f64) -> Plan {
     }
     if a < mode {
         // need the support from a up to min(n, hi_s) (mode and the search range [mode, n])
-        let lad = Ladder::new(a, hi_s.min(n), n1, n2, n);
+        if hi_s - a > MAX_LADDER_STEPS {
+            return Plan::Undecided;
+        }
+        let lad = Ladder::new(a, hi_s, n1, n2, n);
         if lad.cmp(mode, lo_s, hi_s) == Cmp::Unknown {
             return Plan::Undecided; // pmode might equal pexact to 1e-14
         }
@@ -180,7 +188,10 @@ pub fn plan(a: i64, b: i64, c: i64, d: i64, pexact: f64) -> Plan {
             None => Plan::Undecided,
         }
     } else {
-        let lad = Ladder::new(a, lo_s.max(0), n1, n2, n);
+        if a - lo_s > MAX_LADDER_STEPS {
+            return Plan::Undecided;
+        }
+        let lad = Ladder::new(a, lo_s, n1, n2, n);
         if lad.cmp(mode, lo_s, hi_s) == Cmp::Unknown {
             return Plan::Undecided;
         }
@@ -312,5 +323,15 @@ mod tests {
         assert_eq!(plan(1, 2, 3, 4, 0.0), Plan::Undecided);
         assert_eq!(plan(1, 2, 3, 4, f64::NAN), Plan::Undecided);
         assert_eq!(plan(1, 2, 3, MAX_TOTAL, 0.5), Plan::Undecided);
+        assert_eq!(plan(i64::MAX, 2, 3, 4, 0.5), Plan::Undecided);
+        assert_eq!(plan(i64::MIN, -2, 3, 4, 0.5), Plan::Undecided);
+        assert_eq!(plan(1, 2, 3, 4, 2.0), Plan::Undecided);
+    }
+
+    #[test]
+    fn leaves_long_ladders_to_scipy() {
+        assert_eq!(plan(500_000, 500_001, 500_001, 500_000, 0.001), Plan::Undecided);
+        assert_eq!(plan(500_001, 500_000, 500_000, 500_001, 0.001), Plan::One);
+        assert_eq!(plan(500_002, 500_000, 500_000, 500_002, 0.001), Plan::Undecided);
     }
 }

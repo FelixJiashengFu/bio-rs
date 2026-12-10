@@ -61,6 +61,9 @@ fn parse_calls<'py>(py: Python<'py>, arr: Bound<'py, PyList>, names: Bound<'py, 
             Err(_) => return Ok(None),
         }
     }
+    let Ok(raws) = raws.iter().map(PyStringMethods::to_str).collect::<PyResult<Vec<_>>>() else {
+        return Ok(None); // Python's str permits lone surrogates.
+    };
     let keys: Vec<Bound<'py, PyAny>> = keys.iter().collect();
     let tnames: Vec<Bound<'py, PyAny>> = type_names.iter().collect();
     let ctx = Ctx { py, convert };
@@ -70,7 +73,7 @@ fn parse_calls<'py>(py: Python<'py>, arr: Bound<'py, PyList>, names: Bound<'py, 
     let gt_key = intern!(py, "GT");
     let out = PyList::empty(py);
     for (i, sample) in names.iter().enumerate() {
-        let raw = raws[i].to_str()?;
+        let raw = raws[i];
         let data = PyDict::new(py);
         for (j, v) in raw.split(':').take(nk).enumerate() {
             let (code, one) = specs[j];
@@ -95,7 +98,7 @@ fn parse_calls<'py>(py: Python<'py>, arr: Bound<'py, PyList>, names: Bound<'py, 
                 None => Some(None),
                 Some(g) if g.is_none() => Some(None),
                 Some(g) => match g.cast::<PyString>() {
-                    Ok(s) if s.is_exact_instance_of::<PyString>() => gt_alleles(s.to_str()?).map(Some),
+                    Ok(s) if s.is_exact_instance_of::<PyString>() => s.to_str().ok().and_then(gt_alleles).map(Some),
                     _ => None,
                 },
             };

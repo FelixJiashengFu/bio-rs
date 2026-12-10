@@ -1,5 +1,5 @@
 use br_pyliftover::{IntervalTree, Iv, EXACT};
-use numpy::{PyReadonlyArray1, PyUntypedArrayMethods};
+use numpy::PyReadonlyArray1;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyList, PyString, PyTuple};
@@ -25,7 +25,7 @@ struct ChainIndex {
 }
 
 fn small(v: i64) -> PyResult<i64> {
-    if v.abs() >= EXACT {
+    if v <= -EXACT || v >= EXACT {
         Err(PyValueError::new_err("coordinate outside the exactly representable range"))
     } else {
         Ok(v)
@@ -81,7 +81,7 @@ impl ChainIndex {
         let mut blocks = Vec::new();
         for c in chains.try_iter()? {
             let c = c?;
-            let ci = out.len() as u32;
+            let ci = u32::try_from(out.len()).map_err(|_| PyValueError::new_err("too many chains"))?;
             let src: String = c.getattr("source_name")?.extract()?;
             let size: i64 = small(c.getattr("source_size")?.extract()?)?;
             let strand: String = c.getattr("target_strand")?.extract()?;
@@ -161,6 +161,7 @@ impl ChainIndex {
             for &p in pos {
                 small(p)?;
             }
+            let pos = pos.to_vec();
             py.detach(|| {
                 let mut buf = Vec::new();
                 for i in 0..n {
@@ -183,7 +184,6 @@ impl ChainIndex {
         use numpy::IntoPyArray;
         let t = PyTuple::new(py, [chain.into_pyarray(py).into_any(), tpos.into_pyarray(py).into_any(),
                                   tminus.into_pyarray(py).into_any(), nhit.into_pyarray(py).into_any()])?;
-        let _ = positions.len();
         Ok(t)
     }
 }

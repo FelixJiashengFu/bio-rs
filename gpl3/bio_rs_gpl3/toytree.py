@@ -28,6 +28,8 @@ _UP = {"_update": _ToyTree._update}
 
 def _update(self) -> None:
     root = self.treenode
+    if type(root) is not _Node or _Node.__eq__ is not object.__eq__:
+        return _UP["_update"](self)
     depths = {id(root): 0.}
     queue = list(root._children)
     if queue:
@@ -36,18 +38,20 @@ def _update(self) -> None:
     else:
         inner_stack = []
         outer_stack = [root]
-    try:
-        while queue:
-            node = queue.pop()
+    while queue:
+        node = queue.pop()
+        if type(node) is not _Node:
+            return _UP["_update"](self)
+        try:
             depths[id(node)] = depths[id(node._up)] + node._dist
-            if node.is_leaf():
-                outer_stack.append(node)
-            else:
-                inner_stack.append(node)
-            queue.extend(node._children)
-        max_depth = max(depths.values())
-    except Exception:  # broken tree: nothing has been changed yet, let toytree raise its own error
-        return _UP["_update"](self)
+        except KeyError:
+            return _UP["_update"](self)
+        if node.is_leaf():
+            outer_stack.append(node)
+        else:
+            inner_stack.append(node)
+        queue.extend(node._children)
+    max_depth = max(depths.values())
     idx = 0
     self._idx_dict.clear()
     while outer_stack:

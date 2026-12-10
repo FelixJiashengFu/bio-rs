@@ -143,6 +143,18 @@ def test_counts_table_behaves_like_at():
     assert df.equals(ref) and list(df.dtypes) == list(ref.dtypes)
 
 
+def test_count_increment_preserves_int64_overflow():
+    df = pd.DataFrame([[np.iinfo(np.int64).max]], index=["r"], columns=["s"])
+    ref = df.copy()
+    table = bs._Counts(df)
+    with pytest.warns(RuntimeWarning, match="overflow"):
+        ref.at["r", "s"] += 1
+    with pytest.warns(RuntimeWarning, match="overflow"):
+        table.at["r", "s"] += 1
+    table.flush()
+    pd.testing.assert_frame_equal(df, ref)
+
+
 def _args(name, **over):
     args = {p: None for p in bs._SIG[name].parameters}
     args["functionFlag"] = True
@@ -182,7 +194,10 @@ def test_unusual_tables_fall_back(monkeypatch):
                                                  mutation_dinuc_pd_all=ok)) == "up"
     assert bs.catalogue_generator_INDEL_single(**_args("catalogue_generator_INDEL_single",
                                                        mutation_ID={"ID": ok, "tsb": f64})) == "up"
-    assert len(seen) == 4
+    assert bs.catalogue_generator_single(**_args(name, mutation_dict={"6144": ok}, mutation_dinuc_pd_all=ok)) == "up"
+    assert bs.catalogue_generator_INDEL_single(**_args("catalogue_generator_INDEL_single",
+                                                       mutation_ID={"ID": ok, "tsb": ok})) == "up"
+    assert len(seen) == 6
 
 
 def test_install_uninstall():

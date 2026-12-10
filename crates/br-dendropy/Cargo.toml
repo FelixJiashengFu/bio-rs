@@ -4,6 +4,8 @@ description = "DendroPy's PhylogeneticDistanceMatrix tree walk, reproducing its 
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 license = "BSD-3-Clause"
 publish = false
 

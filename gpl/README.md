@@ -8,14 +8,12 @@ the upstream code it adapts; the main `bio-rs` wheel stays permissively licensed
 主 `bio-rs` wheel 保持宽松许可，不会导入本包。
 
 ```bash
-pip install -e gpl
+python -m pip install ./gpl propy3
 ```
 
 ```python
 from bio_rs_gpl import propy
-propy.install()   # PseAAC / APseAAC / sequence-order correlation factors, identical results
+propy.install()
 ```
 
-| Upstream | What | Speed-up |
-|---|---|---|
-| propy3 2.0.1 (GPL-2.0-only) | `GetALL` on a 500-residue protein | about 52× |
+Run the installation command from the repository root after [installing the main wheel](../README.md#install-from-source). Call `propy.uninstall()` to restore the upstream functions. The parity suite uses propy3 2.0.1. See the [benchmark archive](../bench/RESULTS.md) for the recorded workload and timings.

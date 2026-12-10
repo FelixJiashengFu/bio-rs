@@ -47,7 +47,7 @@ class _At:
         row, col = key
         k = t.rows[row] * t.ncols + t.cols[col]  # KeyError(label), as pandas' .at raises
         v = t.cur.get(k)
-        return t.base.item(k) if v is None else v
+        return t.base.flat[k] if v is None else v
 
     def __setitem__(self, key, value):
         t = self._t
@@ -74,18 +74,19 @@ class _Counts:
             return
         keys = _np.fromiter(self.cur.keys(), dtype=_np.int64, count=len(self.cur))
         vals = _np.array(list(self.cur.values()), dtype=_np.int64)
-        self.cur = {}
         i, j = _np.divmod(keys, self.ncols)
         order = _np.argsort(j, kind="stable")
         i, j, vals = i[order], j[order], vals[order]
         cuts = _np.flatnonzero(_np.diff(j)) + 1
         for ii, jj, vv in zip(_np.split(i, cuts), _np.split(j, cuts), _np.split(vals, cuts)):
             self.df.iloc[ii, int(jj[0])] = vv
+        self.cur.clear()
 
 
 def _countable(df):
     return (type(df) is _pd.DataFrame and df.index.is_unique and df.columns.is_unique
             and not isinstance(df.index, _pd.MultiIndex) and not isinstance(df.columns, _pd.MultiIndex)
+            and not df.index.hasnans and not df.columns.hasnans
             and len(df.columns) > 0 and all(dt == _np.int64 for dt in df.dtypes))
 
 
@@ -104,7 +105,8 @@ def catalogue_generator_single(*args, **kwargs):
     if b is None or not b.arguments["functionFlag"]:
         return up(*args, **kwargs)
     md, dinuc = b.arguments["mutation_dict"], b.arguments["mutation_dinuc_pd_all"]
-    if type(md) is not dict or "6144" not in md or not _countable(md["6144"]) or not _countable(dinuc):
+    if (type(md) is not dict or "6144" not in md or md["6144"] is dinuc
+            or not _countable(md["6144"]) or not _countable(dinuc)):
         return up(*args, **kwargs)
     df6 = md["6144"]
     t6, td = _Counts(df6), _Counts(dinuc)
@@ -122,16 +124,14 @@ def catalogue_generator_single(*args, **kwargs):
     return res
 
 
-_ID_KEYS = ("ID", "simple", "tsb", "complete")
-
-
 def catalogue_generator_INDEL_single(*args, **kwargs):
     up = _UP["catalogue_generator_INDEL_single"]
     b = _bind("catalogue_generator_INDEL_single", args, kwargs)
     if b is None or not b.arguments["functionFlag"]:
         return up(*args, **kwargs)
     mid = b.arguments["mutation_ID"]
-    if type(mid) is not dict or not all(_countable(v) for v in mid.values()):
+    if (type(mid) is not dict or not all(_countable(v) for v in mid.values())
+            or len({id(v) for v in mid.values()}) != len(mid)):
         return up(*args, **kwargs)
     orig = dict(mid)
     tables = {k: _Counts(v) for k, v in orig.items()}

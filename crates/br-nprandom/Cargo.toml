@@ -4,5 +4,7 @@ description = "numpy.random.Generator draws (random, uniform, integers, exponent
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 license = "BSD-3-Clause AND MIT"
 publish = false

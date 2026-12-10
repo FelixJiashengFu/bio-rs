@@ -8,11 +8,6 @@ use pyo3::types::{PyFloat, PyList, PyString, PyTuple, PyType};
 const INTEGER: u8 = 0;
 const FLOAT: u8 = 2;
 
-enum Num<'py> {
-    Int(Bound<'py, PyAny>),
-    Float(Bound<'py, PyAny>),
-}
-
 /// ``int(v)`` if it works, else ``None`` (Python decides for non-plain strings).
 fn try_int<'py>(py: Python<'py>, int: &Bound<'py, PyAny>, v: &str) -> PyResult<Option<Bound<'py, PyAny>>> {
     if let Some(x) = simple_int(v) {
@@ -28,7 +23,7 @@ fn try_int<'py>(py: Python<'py>, int: &Bound<'py, PyAny>, v: &str) -> PyResult<O
     }
 }
 
-/// ``float(v)``, or ``Err(None)`` if Python's ``float`` raises (the caller then lets
+/// ``float(v)``, or ``Ok(None)`` if Python's ``float`` raises ``ValueError`` (the caller then lets
 /// PyVCF raise its own error).
 fn try_float<'py>(py: Python<'py>, float: &Bound<'py, PyAny>, v: &str) -> PyResult<Option<Bound<'py, PyAny>>> {
     if let Some(x) = simple_float(v) {
@@ -66,11 +61,17 @@ fn parse_samples<'py>(py: Python<'py>, names: Bound<'py, PyList>, samples: Bound
     let float = builtins.getattr("float")?;
     let none = py.None().into_bound(py);
     let n = names.len().min(samples.len());
+    let mut raw_samples = Vec::with_capacity(n);
+    for sample in samples.iter().take(n) {
+        let Ok(s) = sample.cast_into_exact::<PyString>() else { return Ok(None) };
+        raw_samples.push(s);
+    }
+    let Ok(raw_samples) = raw_samples.iter().map(PyStringMethods::to_str).collect::<PyResult<Vec<_>>>() else {
+        return Ok(None); // Keep Python's lone surrogates on the upstream path.
+    };
+    let new = builtins.getattr("object")?.getattr("__new__")?;
     let out = PyList::empty(py);
-    for k in 0..n {
-        let sample = samples.get_item(k)?;
-        let Ok(s) = sample.cast_exact::<PyString>() else { return Ok(None) };
-        let s = s.to_str()?;
+    for (k, s) in raw_samples.into_iter().enumerate() {
         let mut dat: Vec<Bound<'py, PyAny>> = vec![none.clone(); nf];
         for (i, vals) in s.split(':').enumerate() {
             if i >= nf {
@@ -104,43 +105,32 @@ fn parse_samples<'py>(py: Python<'py>, names: Bound<'py, PyList>, samples: Bound
             let parts: Vec<&str> = vals.split(',').collect();
             match code {
                 INTEGER | FLOAT => {
-                    let mut as_int: Option<Vec<Num>> = None;
+                    let mut parsed = Vec::with_capacity(parts.len());
                     if code == INTEGER {
-                        let mut v = Vec::with_capacity(parts.len());
                         for p in &parts {
                             if bad(p) {
-                                v.push(Num::Int(none.clone()));
+                                parsed.push(none.clone());
                             } else if let Some(o) = try_int(py, &int, p)? {
-                                v.push(Num::Int(o));
+                                parsed.push(o);
                             } else {
-                                v.clear();
                                 break;
                             }
                         }
-                        if v.len() == parts.len() {
-                            as_int = Some(v);
+                    }
+                    if parsed.len() != parts.len() {
+                        // PyVCF parses the whole list as floats if any integer conversion fails.
+                        parsed.clear();
+                        for p in &parts {
+                            if bad(p) {
+                                parsed.push(none.clone());
+                            } else if let Some(o) = try_float(py, &float, p)? {
+                                parsed.push(o);
+                            } else {
+                                return Ok(None);
+                            }
                         }
                     }
-                    let vals = match as_int {
-                        Some(v) => v,
-                        None => {
-                            let mut v = Vec::with_capacity(parts.len());
-                            for p in &parts {
-                                if bad(p) {
-                                    v.push(Num::Float(none.clone()));
-                                } else if let Some(o) = try_float(py, &float, p)? {
-                                    v.push(Num::Float(o));
-                                } else {
-                                    return Ok(None);
-                                }
-                            }
-                            v
-                        }
-                    };
-                    let l = PyList::new(py, vals.into_iter().map(|x| match x {
-                        Num::Int(o) | Num::Float(o) => o,
-                    }))?;
-                    dat[i] = l.into_any();
+                    dat[i] = PyList::new(py, parsed)?.into_any();
                 }
                 _ => {
                     dat[i] = PyList::new(py, parts.iter().map(|p| PyString::new(py, p)))?.into_any();
@@ -149,16 +139,15 @@ fn parse_samples<'py>(py: Python<'py>, names: Bound<'py, PyList>, samples: Bound
         }
         let args = PyTuple::new(py, &dat)?;
         // ``tuple.__new__(CallData, args)`` is what the namedtuple's generated ``__new__`` does
-        let data = match &tuple_new {
-            Some(t) => t.call1((&calldata, args))?,
-            None => calldata.call1(args)?,
+        let Some(tuple_new) = &tuple_new else {
+            let data = calldata.call1(args)?;
+            out.append(call_cls.call1((&site, names.get_item(k)?, data))?)?;
+            continue;
         };
+        let data = tuple_new.call1((&calldata, args))?;
         // object.__new__(_Call) (``_Call.__new__ is object.__new__``, checked by the caller),
         // then _Call.__init__
-        let call = unsafe {
-            let p = pyo3::ffi::PyType_GenericNew(call_cls.as_type_ptr(), std::ptr::null_mut(), std::ptr::null_mut());
-            Bound::from_owned_ptr_or_err(py, p)?
-        };
+        let call = new.call1((&call_cls,))?;
         call.setattr(intern!(py, "site"), &site)?;
         call.setattr(intern!(py, "sample"), names.get_item(k)?)?;
         call.setattr(intern!(py, "data"), &data)?;

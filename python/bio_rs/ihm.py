@@ -8,11 +8,9 @@ two thirds of the time, 12 microseconds per atom row.
 ``loop_row`` in Rust builds the same text for a whole row: the token of each value (a plain
 string as it is, any other string through Python's own ``repr``, floats as ``"%.3f"`` or, below
 1e-3, ``"%.3g"``, ints, ``YES``/``NO``, ``.`` for ``None``), tokens joined by one space and
-wrapped before column 80, a string with a newline as a ``;`` text field. Values of any other
-type are converted by the writer's own ``_repr`` (so numpy floats, ``ihm.unknown`` and the like
-come out as before); if a row holds anything the Rust code does not cover (a ``str`` subclass,
-a string that is not valid Unicode, an exception while converting), that row runs upstream's
-code, which writes it, or fails, exactly as it always did.
+wrapped before column 80, a string with a newline as a ``;`` text field. Rows with custom
+values or unsupported Unicode use the original writer, preserving conversion order and
+partially written output if conversion fails.
 
 The replacement is used only for a plain ``CifWriter`` (not a subclass, with upstream's ``_repr``
 and ``_boolmap``), and only if the four functions it reproduces are the checked ones: the
@@ -37,10 +35,12 @@ _loop_row = _core.ihm.loop_row
 
 _CifWriter = _fmt.CifWriter
 _LoopWriter = _fmt._CifLoopWriter
+_LineWriter = _fmt._LineWriter
 _UP_WRITE = _LoopWriter.write
 _UP_REPR = _CifWriter._repr
 _STABLE = (_fmt._write_multiline, _fmt._LineWriter.write, _UP_WRITE)
 _BOOLMAP = {False: "NO", True: "YES"}
+_NATIVE_TYPES = {str, float, int, bool, type(None)}
 
 # Fingerprints of the upstream code this module reproduces.
 KNOWN_SOURCES = {"c0ca2ab10c16035e"}  # _write_multiline, _LineWriter.write, _CifLoopWriter.write: 2.0 - 2.13
@@ -74,14 +74,22 @@ def enabled():
     return _STATE["ok"]
 
 
+def _pristine(loop):
+    if type(loop) is not _LoopWriter:
+        return False
+    writer = loop.writer
+    return (type(writer) is _CifWriter and _CifWriter._repr is _UP_REPR and "_repr" not in vars(writer)
+            and _CifWriter._boolmap == _BOOLMAP and "_boolmap" not in vars(writer)
+            and type(loop.python_keys) is list
+            and type(loop._line_wrap) is bool and _fmt._write_multiline is _STABLE[0]
+            and _fmt._LineWriter is _LineWriter and _LineWriter.write is _STABLE[1])
+
+
 def _plan(loop, variant):
     """What ``loop`` needs to format rows in Rust, or ``False`` if it must use upstream's code."""
-    writer = loop.writer
-    if (type(writer) is not _CifWriter or "_repr" in vars(writer) or _CifWriter._repr is not _UP_REPR
-            or type(writer)._boolmap != _BOOLMAP or "_boolmap" in vars(writer)
-            or type(loop) is not _LoopWriter or not isinstance(loop.python_keys, list)
-            or not all(type(k) is str for k in loop.python_keys)):
+    if not _pristine(loop) or not all(type(k) is str for k in loop.python_keys):
         return False
+    writer = loop.writer
     try:
         known = (_ihm.unknown, writer._repr(_ihm.unknown))  # the "?" of an unknown value, converted once
         if type(known[1]) is not str:
@@ -93,20 +101,22 @@ def _plan(loop, variant):
 
 def write(self, **kwargs):
     """Drop-in for ``_CifLoopWriter.write``: write one row of the loop."""
-    plan = self.__dict__.get("_bio_rs_plan")
-    if plan is None:
-        # The live code must still be the checked code (nothing else patched the writer).
-        plan = False
-        if (enabled() and _fmt._write_multiline is _STABLE[0] and _fmt._LineWriter.write is _STABLE[1]
-                and _CifWriter._repr is _UP_REPR):
-            plan = _plan(self, _STATE["variant"])
-        self.__dict__["_bio_rs_plan"] = plan
-    if plan is False:
-        return _UP_WRITE(self, **kwargs)
-    text = _loop_row(self.python_keys, kwargs, *plan)
-    if text is None:
+    if not _pristine(self) or any(type(v) not in _NATIVE_TYPES and v is not _ihm.unknown for v in kwargs.values()):
         return _UP_WRITE(self, **kwargs)
     fh = self.writer.fh
+    if (type(fh) not in (_io.StringIO, _io.TextIOWrapper) or "write" in vars(fh)
+            or (type(fh) is _io.TextIOWrapper and fh.encoding.lower() != "utf-8")):
+        return _UP_WRITE(self, **kwargs)
+    plan = self.__dict__.get("_bio_rs_plan")
+    if plan is None:
+        plan = _plan(self, _STATE["variant"]) if enabled() else False
+        self.__dict__["_bio_rs_plan"] = plan
+    if plan is False or plan[1].__self__ is not self.writer:
+        return _UP_WRITE(self, **kwargs)
+    line_len = 80 if self._line_wrap else 0
+    text = _loop_row(self.python_keys, kwargs, line_len, *plan[1:])
+    if text is None:
+        return _UP_WRITE(self, **kwargs)
     if self._empty_loop:
         fh.write("#\nloop_\n")
         for k in self.keys:

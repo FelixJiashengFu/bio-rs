@@ -11,10 +11,9 @@ atom by atom.
 This replacement selects the candidate atoms the same way (the optimised distance grid when
 ``optimise_distances`` has been called, ``self.atoms(...)`` otherwise), then calls ``cdist`` with
 the single query point, so each distance is the same pairwise evaluation as in upstream's row 0
-and the same atoms come back. Anything unusual (no candidate atoms, a query point that is not
-three plain numbers) runs upstream's code, and so does any atomium whose function differs from
-the checked one (fingerprinted). A self-test against upstream on a small synthetic structure runs
-on first use.
+and the same atoms come back. An empty candidate set keeps upstream's distance error without
+repeating the query. Unusual query point types and unchecked upstream implementations use
+upstream's code. A self-test against upstream on a small synthetic structure runs on first use.
 
 ``install()`` / ``uninstall()`` patch ``atomium.structures.AtomStructure`` in place. Pure Python:
 the cost was an algorithmic slip, not the interpreter.
@@ -38,6 +37,8 @@ KNOWN_SOURCES = {
 }
 
 _STATE = {}
+_POINT_TYPES = frozenset((int, float, bool, *(_np.dtype(code).type
+                                          for code in _np.typecodes["AllInteger"] + _np.typecodes["Float"])))
 
 
 def _source_ok():
@@ -57,9 +58,11 @@ def enabled():
 
 def _plain_point(location):
     """``location`` as a (1, 3) array if it is three ordinary numbers, else ``None``."""
-    try:
+    if type(location) is _np.ndarray:
+        point = location
+    elif type(location) in (tuple, list) and len(location) == 3 and all(type(x) in _POINT_TYPES for x in location):
         point = _np.asarray(location)
-    except Exception:
+    else:
         return None
     if point.shape != (3,) or point.dtype.kind not in "iuf":
         return None
@@ -67,6 +70,9 @@ def _plain_point(location):
 
 
 def _fast(self, location, radius, *args, **kwargs):
+    point = _plain_point(location)
+    if point is None:
+        return _UP(self, location, radius, *args, **kwargs)
     # The candidate selection is upstream's, line for line.
     if "_internal_grid" in self.__dict__ and self._internal_grid:
         r, atoms = _math.ceil(radius / 10), set()
@@ -84,9 +90,8 @@ def _fast(self, location, radius, *args, **kwargs):
         atoms = _st.query(lambda self: atoms)(self, *args, **kwargs)
     else:
         atoms = self.atoms(*args, **kwargs)
-    point = _plain_point(location) if atoms else None
-    if point is None:
-        return _UP(self, location, radius, *args, **kwargs)
+    if len(atoms) == 0:
+        point = point[:0]  # Keep upstream's empty-array error without querying again.
     if _st.Atom.location.fget is _LOCATION and all(type(a) is _st.Atom for a in atoms):
         Y = _np.array([a._location for a in atoms])  # the same numbers as a.location, without the tuples
     else:

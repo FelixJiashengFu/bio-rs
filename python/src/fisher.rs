@@ -17,10 +17,10 @@ fn plan<'py>(
     if tables.shape() != [m, 4] {
         return Err(PyValueError::new_err("tables must be m x 4 and pexact of length m"));
     }
-    let (t, p) = (tables.as_slice()?, pexact.as_slice()?);
+    let (t, p) = (tables.as_slice()?.to_vec(), pexact.as_slice()?.to_vec());
     let (mut codes, mut guesses) = (vec![0u8; m], vec![0i64; m]);
     let parallel = crate::par::parallel_ok();
-    py.detach(|| br_fisher::plan_many(t, p, &mut codes, &mut guesses, parallel));
+    py.detach(|| br_fisher::plan_many(&t, &p, &mut codes, &mut guesses, parallel));
     Ok((PyArray1::from_vec(py, codes), PyArray1::from_vec(py, guesses)))
 }
 

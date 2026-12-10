@@ -33,59 +33,75 @@ let totalPipeInTable = 0;
 let totalRawDollar = 0;
 const wideBlocks = [];
 
+function escaped(s, index) {
+  let backslashes = 0;
+  while (index > 0 && s[--index] === '\\') backslashes++;
+  return backslashes % 2 !== 0;
+}
+
+function inlineMath(line, add) {
+  const ticks = [...line.matchAll(/`+/g)];
+  let plain = '';
+  let start = 0;
+  for (let i = 0; i < ticks.length; i++) {
+    const opening = ticks[i];
+    if (escaped(line, opening.index)) continue;
+    const end = ticks.findIndex((tick, j) => j > i && tick[0] === opening[0]);
+    if (end === -1) continue;
+    const closing = ticks[end];
+    const before = opening.index - 1;
+    const after = closing.index + closing[0].length;
+    const math = line[before] === '$' && !escaped(line, before) && line[after] === '$';
+    plain += line.slice(start, math ? before : opening.index) + ' ';
+    start = after + Number(math);
+    if (math) add(line.slice(opening.index + opening[0].length, closing.index));
+    i = end;
+  }
+  return plain + line.slice(start);
+}
+
 for (const file of files) {
   const md = fs.readFileSync(file, 'utf8');
   const lines = md.split('\n');
   const items = [];
 
-  // 1. Collect display math fences (including inside blockquotes)
-  let inMath = false;
+  let fence = null;
   let buf = [];
   let startLine = 0;
   lines.forEach((line, idx) => {
-    const s = line.replace(/^>\s?/, '').trimStart();
-    if (!inMath && s.startsWith('```math')) {
-      inMath = true;
-      buf = [];
-      startLine = idx + 1;
-    } else if (inMath && s.startsWith('```')) {
-      inMath = false;
-      items.push({ display: true, tex: buf.join('\n'), line: startLine, file });
-    } else if (inMath) {
-      buf.push(s);
-    }
-  });
-  if (inMath) {
-    totalErrors++;
-    console.error(`UNCLOSED math fence in ${file} at line ${startLine}`);
-  }
-
-  // 2. Collect inline $`...`$ outside code fences
-  let inFence = false;
-  lines.forEach((line, idx) => {
-    const s = line.replace(/^>\s?/, '').trim();
-    if (s.startsWith('```')) {
-      inFence = !inFence;
+    const s = line.replace(/^(?: {0,3}>[ \t]?)+/, '');
+    const marker = s.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (fence) {
+      if (marker && marker[1][0] === fence.delimiter[0] &&
+          marker[1].length >= fence.delimiter.length && !marker[2].trim()) {
+        if (fence.math) items.push({ display: true, tex: buf.join('\n'), line: startLine, file });
+        fence = null;
+      } else if (fence.math) {
+        buf.push(s);
+      }
       return;
     }
-    if (inFence) return;
-
-    // Strip inline code spans `...` and proper $`...`$ before checking stray $...$
-    for (const m of line.matchAll(/\$`([^`]+)`\$/g)) {
-      items.push({ display: false, tex: m[1], line: idx + 1, row: line, file });
+    if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+      fence = { delimiter: marker[1], math: marker[2].trim() === 'math' };
+      buf = [];
+      startLine = idx + 1;
+      return;
     }
-
-    const stripped = line
-      .replace(/\$`[^`]+`\$/g, '')
-      .replace(/`[^`]+`/g, '');
-    // Flag bare TeX-style $x$ (non-currency, i.e., $ followed by non-digit/non-space or closing $)
-    if (/\$[^\s$`][^$]*\$/.test(stripped)) {
+    const stripped = inlineMath(s, (tex) => {
+      items.push({ display: false, tex, line: idx + 1, row: s, file });
+    }).replace(/\\(.)/g, (_, char) => char === '$' ? ' ' : char);
+    // Skip currency pairs such as `$5 and $10` while flagging bare formulas.
+    if (/\$[^\s$`][^$]*\$(?!\d)/.test(stripped)) {
       totalRawDollar++;
       console.error(`BARE-DOLLAR-MATH in ${file}:${idx + 1}: ${line.trim().slice(0, 120)}`);
     }
   });
+  if (fence?.math) {
+    totalErrors++;
+    console.error(`UNCLOSED math fence in ${file} at line ${startLine}`);
+  }
 
-  // 3. Render every extracted formula with MathJax and measure width
+  // Render every extracted formula with MathJax and measure width.
   for (const it of items) {
     totalFormulas++;
     if (it.display) totalDisplay++;

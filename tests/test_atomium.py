@@ -220,6 +220,20 @@ def test_nothing_selected_fails_like_upstream():
     assert str(via_api.value) == str(want.value)
 
 
+def test_empty_candidate_selection_runs_once(monkeypatch):
+    model = make_model(3)
+    queries = []
+
+    def atoms(*args, **kwargs):
+        queries.append((args, kwargs))
+        return set()
+
+    monkeypatch.setattr(model, "atoms", atoms)
+    with pytest.raises(ValueError):
+        ba._fast(model, (1, 2, 3), 5, element="Xx")
+    assert queries == [((), {"element": "Xx"})]
+
+
 def test_unknown_upstream_version_uses_upstream(monkeypatch):
     monkeypatch.setattr(ba, "KNOWN_SOURCES", {"0" * 16})
     monkeypatch.setattr(ba, "_STATE", {})

@@ -151,6 +151,21 @@ def test_unparseable_strings_raise_the_same():
         both(s)  # some of these parse in baltic, some raise; either way the same
 
 
+def test_string_subclass_preserves_upstream_indexing():
+    class SliceRecordingText(str):
+        def __getitem__(self, key):
+            if isinstance(key, slice):
+                self.slices.append(key)
+            return super().__getitem__(key)
+
+    reference = SliceRecordingText("(A:1,B:2);")
+    actual = SliceRecordingText(reference)
+    reference.slices = []
+    actual.slices = []
+    assert run(reference, ()) == ("ok", [snapshot(bb.make_tree(actual, "divergence"))], [])
+    assert reference.slices and reference.slices == actual.slices
+
+
 def test_collapsed_clades_and_padding():
     rnd = random.Random(3)
     text = random_tree(rnd, 60, "plain")

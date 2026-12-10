@@ -87,6 +87,33 @@ def test_zero_margins_and_tiny_pexact():
 def test_sources_known_and_enabled():
     assert bg._source_ok()
     assert bg.enabled()
+    assert bg._goatools_source_ok("classic")
+    assert bg._goatools_source_ok("terms")
+
+
+@pytest.mark.parametrize("bad", [[[1, 2, 3, 4, 5]], [1, 2, 3, 4], [[1.5, 2, 3, 4]], [[-1, 1, 0, 1]]])
+def test_fisher_rejects_invalid_counts(bad):
+    with pytest.raises(ValueError, match="integer array of non-negative counts"):
+        bg.fisher_pvalues(bad)
+
+
+def test_fisher_rejects_unknown_alternative():
+    with pytest.raises(ValueError, match="alternative"):
+        bg.fisher_pvalues([[8, 2, 1, 5]], "other")
+
+
+@pytest.mark.parametrize("alt", ["two-sided", "less", "greater"])
+def test_fisher_leaves_large_counts_to_scipy(alt):
+    counts = [[8, 2, 1, 5], [np.iinfo(np.uint64).max, 0, 1, 0], [bg._rs.MAX_TOTAL, 1, 0, 0]]
+    got = bg.fisher_pvalues(np.array(counts, dtype=np.uint64), alt)
+    assert same(got[0], upstream(counts[0], alt))
+    assert got[1:] == [None, None]
+
+
+def test_fisher_unknown_scipy_delegates_all_rows(monkeypatch):
+    monkeypatch.setattr(bg, "_STATE", {})
+    monkeypatch.setattr(bg, "KNOWN_SOURCES", set())
+    assert bg.fisher_pvalues([[8, 2, 1, 5]]) == [None]
 
 
 # ----------------------------------------------------------------------------- GO enrichment
@@ -224,6 +251,20 @@ def test_rejected_tables_raise_like_upstream(godata):
             classic.ClassicAlgorithm().run(ctx)
         errs.append(str(e.value))
     assert errs[0] == errs[1]
+
+
+def test_batch_cache_respects_fisher_alternative():
+    from functools import lru_cache
+
+    function = bg._FS("fisher_scipy_stats", None, alternative="less")
+    calc = lru_cache(maxsize=None)(function.calc_pvalue)
+    ctx = _Ctx(goids=["term"], go2studyitems={"term": set(range(8))}, go2popitems={"term": set(range(9))},
+               study_n=10, pop_n=16, calc_pvalue=calc)
+    algorithm = classic.ClassicAlgorithm()
+    assert same(bg.run(algorithm, ctx).go2pval["term"], upstream([8, 2, 1, 5], "less"))
+    function.alternative = "greater"
+    calc.cache_clear()
+    assert same(bg.run(algorithm, ctx).go2pval["term"], upstream([8, 2, 1, 5], "greater"))
 
 
 def test_foreign_pvalue_functions_fall_back(godata, monkeypatch):

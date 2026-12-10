@@ -1,8 +1,71 @@
 # Benchmark results · 基准结果
 
-`python bench/run_benchmarks.py`, Python 3.13.18, NumPy 2.5.5, Linux x86-64 cloud VM (4 vCPU), release build, 2026-11-27.
-Best of 3 interleaved rounds. Every bio-rs result was checked equal to upstream by the tests in `tests/`.
-The EoN, PyVCF3, Pyvolve, modlAMP, PhenoGraph, GOATOOLS, SigProfilerMatrixGenerator, DNA Chisel, LapTrack, atomium, python-ihm, peptides and baltic rows were added later with `bench_eon` / `bench_pyvcf` / `bench_pyvolve` / `bench_modlamp` / `bench_phenograph` / `bench_goatools` / `bench_sigprofiler` / `bench_dnachisel` / `bench_laptrack` / `bench_atomium` / `bench_ihm` / `bench_gpl3` alone on the same machine (PhenoGraph, GOATOOLS and SigProfilerMatrixGenerator in a separate venv with scikit-learn 1.9, igraph 1.0, leidenalg 0.12, goatools 1.6.9, SciPy 1.18.1, SigProfilerMatrixGenerator 1.6.0, pandas 3.1.1, DNA Chisel 3.2.16, LapTrack 0.17.1 with pandas 3 and NetworkX in a fourth venv, atomium 1.0.11 and python-ihm 2.13 with NumPy 1.26.4 and SciPy 1.17.1 in a fifth; GOATOOLS on a synthetic GO-like DAG and SigProfilerMatrixGenerator on a synthetic three-chromosome genome, since the real ontology and genomes could not be downloaded here; atomium on random C-alpha positions at 0.1 atoms per cubic angstrom, the density of a protein, timing five `nearby_atoms` calls, and python-ihm on a synthetic model of 40,000 atoms in 10 asymmetric units, with the model's own atom generator inside the time). modlAMP's own correlation and arc methods use joblib on all 4 cores; its worker pool is started before timing.
+## How to read the measurements · 如何解读结果
+
+Speed-up is the minimum upstream elapsed time divided by the minimum bio-rs elapsed time for that specific workload. These are single-machine measurements on generated inputs. Input construction usually happens before timing. Where the row describes a different result representation, such as the DendroPy NumPy matrix, the ratio includes the change in representation. The benchmark runner measures elapsed time. Adapter parity is exercised separately in [`tests/`](../tests/).
+
+加速倍数按同一工作负载的上游最短耗时除以 bio-rs 最短耗时计算。数据来自单台机器上的合成输入，输入构造通常发生在计时前。若一行写明输出表示不同，例如 DendroPy 的 NumPy 矩阵，时间比也包含表示方式的变化。适配器对拍由 [`tests/`](../tests/) 单独覆盖。
+
+## Reproduce a selected run · 复现指定基准
+
+From the repository root in an activated Python environment, build the extension for release and list the independently runnable suites. Use [`tests/requirements-parity.txt`](../tests/requirements-parity.txt) for the recorded versions of the suites' dependencies. `--list-suites` shows which packages each suite uses.
+
+在仓库根目录激活 Python 环境，构建 release 扩展，再列出可单独运行的基准。相关依赖版本见 [`tests/requirements-parity.txt`](../tests/requirements-parity.txt)。用 `--list-suites` 查看各组所需的软件包。
+
+```bash
+python -m pip install 'maturin==1.16.0' -r tests/requirements-parity.txt
+maturin develop --release --locked
+python bench/run_benchmarks.py --list-suites
+
+PYTHONHASHSEED=0 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 RAYON_NUM_THREADS=4 \
+  python bench/run_benchmarks.py --quick --rounds 3 --warmups 1 \
+  --suite newick --suite dendropy --suite obonet --suite pyliftover \
+  --suite vcfpy --suite pyvcf --suite laptrack --suite atomium --suite ihm
+```
+
+`--quick` uses smaller synthetic inputs. `--warmups 1` exercises each path once before timed rounds. The runner alternates which implementation goes first, runs garbage collection before the timer, and prints the installed upstream versions. Where adapters expose a fast-path compatibility check, the runner also reports whether it passed. A disabled path measures the adapter with its fallback behavior.
+
+`--quick` 使用较小的合成样本，`--warmups 1` 在计时前各运行一次。脚本交替安排两个实现的运行顺序，在开始计时前执行垃圾回收，并输出已安装的上游版本。提供快速路径兼容性检查的适配器也会输出检查状态。快速路径禁用时，记录的是适配器使用回退逻辑的耗时。
+
+## December 2026 selected run · 2026 年 12 月抽测
+
+Measured on 2026-12-10 UTC against this checkout after a release rebuild of bio-rs 0.1.0. Linux x86-64 Cloud VM, AMD EPYC 9V74, cgroup CPU quota equivalent to 4 logical CPUs, CPython 3.12.14, Rust 1.100.1, maturin 1.16.0 and NumPy 2.5.5. The command above used an untimed warm-up and three timed rounds per implementation. LapTrack tracking and conversion, atomium, and python-ihm each reported their fast paths enabled.
+
+2026-12-10 UTC 在当前源码重新编译 release 版 bio-rs 0.1.0 后实测。运行平台为 Linux x86-64 云虚拟机，AMD EPYC 9V74，CPU 配额相当于 4 个逻辑 CPU。每个实现预热一次后计时三轮。LapTrack 的轨迹计算和表格转换、atomium 与 python-ihm 都报告快速路径已启用。
+
+| Upstream packages | Versions in this run |
+|---|---|
+| newick, DendroPy, obonet | 1.11.0, 5.1.3, 1.4.0 |
+| pyliftover, vcfpy, PyVCF3 | 0.4.1, 0.14.2, 1.0.4 |
+| LapTrack, atomium, ihm | 0.17.1, 1.0.11, 2.13 |
+| NetworkX, pandas, SciPy, pytest | 3.7, 3.1.2, 1.18.1, 9.2.0 |
+
+| Benchmark | upstream | bio-rs | speed-up |
+|---|---|---|---|
+| newick.loads, 2000 leaves | 0.03507 s | 0.003382 s | 10.4× |
+| DendroPy phylogenetic_distance_matrix, 400 taxa (exact dicts) | 0.3158 s | 0.1685 s | 1.9× |
+| DendroPy patristic_matrix (new), 400 taxa | 0.339 s | 0.0009194 s | 368.7× |
+| DendroPy SES-MPD, 200 taxa, 3 communities, 100 replicates | 1.518 s | 0.02307 s | 65.8× |
+| obonet get_sections, 45073 lines | 0.138 s | 0.06084 s | 2.3× |
+| pyliftover convert_coordinate ×20000 | 0.07058 s | 0.0166 s | 4.3× |
+| pyliftover convert_coordinates (batch) ×20000 | 0.07424 s | 0.01235 s | 6.0× |
+| pyliftover lift_array ×20000 | 0.0569 s | 0.005542 s | 10.3× |
+| vcfpy Reader, 500 records x 100 samples | 0.2235 s | 0.05956 s | 3.8× |
+| PyVCF3 Reader, 500 records x 100 samples | 0.1784 s | 0.09302 s | 1.9× |
+| LapTrack predict_dataframe, 80 frames x 60 cells (4,573 detections) | 1.166 s | 0.1197 s | 9.7× |
+| LapTrack predict (coordinates), 80 frames x 60 cells (4,573 detections) | 0.3603 s | 0.05137 s | 7.0× |
+| LapTrack tree_to_dataframe, 80 frames x 60 cells (4,573 detections) | 0.8757 s | 0.04909 s | 17.8× |
+| atomium Atom.nearby_atoms(8), 1,000 atoms (5 calls; upstream builds an N x N matrix per call) | 0.0236 s | 0.006623 s | 3.6× |
+| atomium Atom.nearby_atoms(8), 2,000 atoms (5 calls; upstream builds an N x N matrix per call) | 0.08227 s | 0.01626 s | 5.1× |
+| python-ihm dumper.write to mmCIF, 4,000 atoms (the model's own atom generator is in the time) | 0.06112 s | 0.04008 s | 1.5× |
+
+## November 2026 archive · 2026 年 11 月归档
+
+These 42 rows were recorded on 2026-11-27 and preserved from commit `f486e57`. The original log reports CPython 3.13.18, NumPy 2.5.5, a Linux x86-64 cloud VM with 4 vCPUs, a release build and the minimum of three interleaved rounds. The rows came from several runs on the same machine, using different environments where indicated below.
+
+- The PhenoGraph, GOATOOLS and SigProfilerMatrixGenerator batch recorded scikit-learn 1.9, igraph 1.0, leidenalg 0.12, GOATOOLS 1.6.9, SciPy 1.18.1, SigProfilerMatrixGenerator 1.6.0 and pandas 3.1.1. GOATOOLS used a generated ontology-like DAG and SigProfilerMatrixGenerator used a generated reference fixture.
+- The LapTrack 0.17.1 batch used pandas 3 and NetworkX. The atomium 1.0.11 and ihm 2.13 batch used NumPy 1.26.4 and SciPy 1.17.1. Atomium timed five queries on random coordinates. The ihm measurement includes atom generation inside the timed writer call.
+- The recorded DNA Chisel version was 3.2.16. The modlAMP worker pool was started outside the measured correlation and arc calls. The GPL rows were measured with the respective separate adapter distributions installed.
 
 ```
 pyliftover convert_coordinate ×200000: upstream 1.1708 s, bio-rs 0.5413 s, 2.2x

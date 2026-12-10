@@ -10,28 +10,56 @@ upstream returns: the same ``i``/``j`` arrays and a list of ``numpy.float64`` fo
 
 Neighbour matrices that are not a 2-D integer array, are empty, or hold an index outside
 ``0 .. n-1`` (upstream would wrap negative indices or raise) go to PhenoGraph's own code.
+Changed or unrecognized upstream kernels also use PhenoGraph's own code.
 
 ``install()`` / ``uninstall()`` patch ``phenograph.core`` and ``phenograph.cluster``.
 """
 import importlib as _importlib
+from functools import lru_cache as _lru_cache
 
 import numpy as _np
 
 from bio_rs._core import phenograph as _rs
+from bio_rs import _fingerprint as _fp
 
 _core = _importlib.import_module("phenograph.core")
 _cluster = _importlib.import_module("phenograph.cluster")  # ``phenograph.cluster`` the attribute is the function
 
-__all__ = ["install", "uninstall", "jaccard_kernel", "parallel_jaccard_kernel"]
+__all__ = ["install", "uninstall", "jaccard_kernel", "parallel_jaccard_kernel", "enabled"]
 
 _UP = {"jaccard_kernel": _core.jaccard_kernel, "parallel_jaccard_kernel": _core.parallel_jaccard_kernel}
 _DEPS = (_core.np, _core.sp, _core.sp.lil_matrix)
+_PAR_DEPS = (_core.calc_jaccard, _core.calc_jaccard.__code__, _core.Pool)
+_SOURCES = {
+    "serial": ((_UP["jaccard_kernel"],), "4c89be15797116b5"),
+    "parallel": ((_UP["parallel_jaccard_kernel"], _core.calc_jaccard), "3832e0b2bec08b16"),
+}
 
 
-def _coefficients(idx):
+@_lru_cache(maxsize=len(_SOURCES))
+def _source_ok(kernel):
+    functions, expected = _SOURCES[kernel]
+    try:
+        return _fp.combined(functions) == expected
+    except (OSError, TypeError, SyntaxError, IndexError):
+        return False
+
+
+def enabled(kernel=None):
+    """Whether the checked PhenoGraph kernel can run. Use ``serial`` or ``parallel``."""
+    if kernel is None:
+        return enabled("serial") and enabled("parallel")
+    if not _source_ok(kernel) or (_core.np, _core.sp, _core.sp.lil_matrix) != _DEPS:
+        return False
+    return kernel == "serial" or (
+        _core.calc_jaccard, getattr(_core.calc_jaccard, "__code__", None), _core.Pool
+    ) == _PAR_DEPS
+
+
+def _coefficients(idx, kernel):
     """Rust Jaccard coefficients (``n × k`` float64), or ``None`` to use upstream."""
     if (type(idx) is not _np.ndarray or idx.ndim != 2 or idx.dtype.kind not in "iu"
-            or (_core.np, _core.sp, _core.sp.lil_matrix) != _DEPS):
+            or not enabled(kernel)):
         return None
     n, k = idx.shape
     if n == 0 or k == 0 or n > 2**32 - 1 or idx.min() < 0 or idx.max() >= n:
@@ -40,7 +68,7 @@ def _coefficients(idx):
 
 
 def jaccard_kernel(idx):
-    coef = _coefficients(idx)
+    coef = _coefficients(idx, "serial")
     if coef is None:
         return _UP["jaccard_kernel"](idx)
     n, k = idx.shape
@@ -50,7 +78,7 @@ def jaccard_kernel(idx):
 
 
 def parallel_jaccard_kernel(idx):
-    coef = _coefficients(idx)
+    coef = _coefficients(idx, "parallel")
     if coef is None:
         return _UP["parallel_jaccard_kernel"](idx)
     n = len(idx)

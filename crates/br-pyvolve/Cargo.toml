@@ -4,6 +4,8 @@ description = "Pyvolve's per-site state draw (Evolver._generate_prob_from_unif) 
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
 license = "BSD-2-Clause"
 publish = false
 

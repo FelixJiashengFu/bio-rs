@@ -4,7 +4,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyFloat, PyList};
 
-fn check(children: &[Vec<u32>], edge: &[Option<f64>]) -> PyResult<()> {
+pub(crate) fn check(children: &[Vec<u32>], edge: &[Option<f64>]) -> PyResult<()> {
     if children.len() != edge.len() {
         return Err(PyValueError::new_err("children and edge must have the same length"));
     }

@@ -40,7 +40,17 @@ pub fn parse_tag_line(line: &str) -> Option<TagLine<'_>> {
     if nl.is_some_and(|i| i + 1 != line.len()) {
         return parse_regex(line);
     }
-    scan(line)
+    scan(line, false)
+}
+
+/// Common single-line syntax shared with obonet 1.4. Quoted or escaped values and
+/// interior newlines are delegated to upstream, which owns the full grammar.
+pub fn parse_tag_line_v14(line: &str) -> Option<TagLine<'_>> {
+    let body = line.strip_suffix('\n').unwrap_or(line);
+    if body.contains(['"', '\\', '\n']) {
+        return None;
+    }
+    scan(line, true)
 }
 
 fn parse_regex(line: &str) -> Option<TagLine<'_>> {
@@ -61,7 +71,7 @@ fn comment_clean(s: Option<&str>) -> Option<String> {
 
 /// Direct evaluation of `^(.+?):\s*(.*?)(?:\s(\{[^{}]*\}))?(?:\s(![^\n]*))?\s*$` (the
 /// `(?<!\\)` look-behinds always see the preceding `\s` character, so they never fail).
-fn scan(line: &str) -> Option<TagLine<'_>> {
+fn scan(line: &str, multiple_spaces: bool) -> Option<TagLine<'_>> {
     // body excludes the final newline; `[^\n]` parts can only match inside it
     let body = line.strip_suffix('\n').unwrap_or(line);
     let ch: Vec<(usize, char)> = body.char_indices().collect();
@@ -85,27 +95,45 @@ fn scan(line: &str) -> Option<TagLine<'_>> {
         next_brace[k] = if matches!(ch[k].1, '{' | '}') { k } else { next_brace[k + 1] };
     }
     let ws_at = |k: usize| k < n && py_isspace(ch[k].1);
-    for v in s..=n {
-        // 1. trailing modifier present
-        if ws_at(v) && v + 1 < n && ch[v + 1].1 == '{' {
-            let close = next_brace[v + 2];
-            if close < n && ch[close].1 == '}' {
-                let p = close + 1;
-                let tm = &body[byte(v + 1)..byte(p)];
-                if ws_at(p) && p + 1 < n && ch[p + 1].1 == '!' {
-                    return Some(TagLine { tag, value: &body[byte(s)..byte(v)], trailing_modifier: tm_clean(Some(tm)),
-                                          comment: comment_clean(Some(&body[byte(p + 1)..])) });
-                }
-                if ws_to_end[p] {
-                    return Some(TagLine { tag, value: &body[byte(s)..byte(v)], trailing_modifier: tm_clean(Some(tm)),
-                                          comment: None });
-                }
+    // The 1.3 regex consumes exactly one separator before a clause. In 1.4,
+    // it consumes a whole run, so the value ends before that run.
+    let clause_start = |k: usize| {
+        if !ws_at(k) {
+            return None;
+        }
+        let mut next = k + 1;
+        if multiple_spaces {
+            while ws_at(next) {
+                next += 1;
             }
         }
-        // 2. comment only
-        if ws_at(v) && v + 1 < n && ch[v + 1].1 == '!' {
-            return Some(TagLine { tag, value: &body[byte(s)..byte(v)], trailing_modifier: None,
-                                  comment: comment_clean(Some(&body[byte(v + 1)..])) });
+        (next < n).then_some(next)
+    };
+    for v in s..=n {
+        if !multiple_spaces || v == s || !ws_at(v - 1) {
+            if let Some(start) = clause_start(v) {
+                // 1. trailing modifier present
+                if ch[start].1 == '{' {
+                    let close = next_brace[start + 1];
+                    if close < n && ch[close].1 == '}' {
+                        let p = close + 1;
+                        let tm = &body[byte(start)..byte(p)];
+                        if let Some(c) = clause_start(p).filter(|&i| ch[i].1 == '!') {
+                            return Some(TagLine { tag, value: &body[byte(s)..byte(v)], trailing_modifier: tm_clean(Some(tm)),
+                                                  comment: comment_clean(Some(&body[byte(c)..])) });
+                        }
+                        if ws_to_end[p] {
+                            return Some(TagLine { tag, value: &body[byte(s)..byte(v)], trailing_modifier: tm_clean(Some(tm)),
+                                                  comment: None });
+                        }
+                    }
+                }
+                // 2. comment only
+                if ch[start].1 == '!' {
+                    return Some(TagLine { tag, value: &body[byte(s)..byte(v)], trailing_modifier: None,
+                                          comment: comment_clean(Some(&body[byte(start)..])) });
+                }
+            }
         }
         // 3. neither
         if ws_to_end[v] {

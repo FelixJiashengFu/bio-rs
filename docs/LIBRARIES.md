@@ -2,9 +2,9 @@
 
 日期 Date: 2026-11-27 · 负责人 Owner: Fe (@FelixJiashengFu) · 起草 Drafted by Claude
 
-按《生物相关 Python 库双语目录》的分类，每个库一句话说明它做什么。bio-rs 实测过的 49 个库（✅ 已加速，⏭ 实测后不做）在 [README](../README.md#libraries-at-a-glance--各个库是做什么的) 里有更详细的说明；其余沿用目录里的一句话，并已逐个对照各项目的 PyPI 摘要（2026-11-27）。最后一列是 [ROADMAP.md](ROADMAP.md) 里的分级。库名链接到 PyPI。
+按《生物相关 Python 库双语目录》的分类，每个库一句话说明它做什么。✅ 表示已有适配器，⏭ 表示历史调研后暂未实施。目录摘要的核对日期为 2026-11-27，最后一列采用 [路线图](ROADMAP.md) 的分级。当前入口与对照版本见 [README](../README.zh-CN.md#库与功能一览)。
 
-One line per library, grouped as in the bilingual catalog. The 49 libraries bio-rs has profiled (✅ accelerated, ⏭ measured and left alone) have fuller descriptions in the [README](../README.md#libraries-at-a-glance--各个库是做什么的); the others use the catalog's one-line text, checked against each project's PyPI summary on 2026-11-27. The last column is the tier from [ROADMAP.md](ROADMAP.md). Library names link to PyPI.
+One line per library, grouped as in the bilingual catalog. ✅ marks an existing adapter and ⏭ marks a candidate deferred after the earlier survey. Catalog descriptions were checked against PyPI on 2026-11-27. The last column follows the [roadmap](ROADMAP.md). See the [README](../README.md#libraries-at-a-glance) for current entry points and test versions.
 
 | 标记 Mark | 含义 Meaning | 数量 Count |
 |---|---|---|
